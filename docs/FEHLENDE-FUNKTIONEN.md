@@ -20,6 +20,8 @@ Stand: Version 1.5 (28.10.2026). Ergänzt `PROGRAMMSTRUKTUR.md`. Prioritäten: *
 | F12 | Kraftphase im Trainingsverlauf | offen | C |
 | F13 | Studio-Profil (Katalog je Studiokette) | offen | C |
 | F14 | Aufräumen: Cloud-Code des Claude-Artefakts entfernen | ✅ umgesetzt in 1.6 | C |
+| F15 | Sicherungskopie in Drive nach jedem Training, 30 Tage Aufbewahrung | ✅ umgesetzt in 1.7 | B |
+| F16 | Trainingsdaten aus Drive in Home Assistant auswerten | offen | C |
 | R1 | Rechtliches vor breiter Veröffentlichung prüfen (Impressum, Postanschrift, Datenschutzerklärung) | offen | A |
 
 Was die umgesetzten Funktionen im Einzelnen tun, steht in `CHANGELOG.md`. Wo sie im Code stehen, steht in `PROGRAMMSTRUKTUR.md`.
@@ -49,7 +51,6 @@ Plan und Abweichungen vom Konzept: `docs/F7-DRIVE-ABGLEICH-PLAN.md`. Abweichung:
 
 | Offen | Wer |
 |---|---|
-| Google-Cloud-Projekt, Client-ID, eintragen in `GOOGLE_CLIENT_ID` | Markus, dann Code |
 | Echter Test Handy + Mint-Browser | gemeinsam |
 | Für fremde Nutzer: Zielgruppe „In Produktion“; `drive.readonly` ist eingeschränkt (Sicherheitsprüfung) – für eine öffentliche Version Claude-Eingang abschalten oder über Google Picker lösen | Markus |
 
@@ -80,5 +81,6 @@ Die Datenschutzerklärung (`datenschutz.html`) ist ein Entwurf. Vor breiter Ver�
 | 1.3 | F1 eigene Geräte, F2 Plan-Farben, F3 Trainingstage, F4 mehrere Trainings/Tag | ✅ |
 | 1.4 | F5 Training bearbeiten, F6 IndexedDB, F8 Datenschutz/Schriften | ✅ |
 | 1.5 | F11 Trainingsphasen (Aufbau/Erholung) | ✅ |
-| 1.6 | F7 Drive-Abgleich, Pläne von Claude, F14 | ✅ (echter Google-Test nach Eintragen der Client-ID) |
-| später | F9 Englisch, F10 Play Store, F12 Kraftphase, F13 Studio-Profil | offen |
+| 1.6 | F7 Drive-Abgleich, Pläne von Claude, F14 | ✅ |
+| 1.7 | F15 Sicherungskopien in Drive | ✅ |
+| später | F16 Home Assistant, F9 Englisch, F10 Play Store, F12 Kraftphase, F13 Studio-Profil | offen |

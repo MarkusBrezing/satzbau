@@ -7,6 +7,8 @@ Gilt ab Satzbau 1.6 mit eingeschaltetem Drive-Abgleich. Claude greift über den 
 
 `satzbau.json` nie neu anlegen oder ersetzen – die App schreibt sie selbst.
 
+Ab 1.7 liegen in `Satzbau/Sicherungen` außerdem vollständige Kopien, je beendetem Training eine: `satzbau-JJJJ-MM-TT-HHMM.json` (Ortszeit, der Name sortiert nach Datum; `art: "sicherung"`, `exportedAt`, `meta`, `workouts`, `katalog` mit demselben Aufbau wie unten). Für frühere Stände diese lesen, für den aktuellen Stand `satzbau.json`.
+
 ## 1. Auslesen
 
 1. In Drive nach `satzbau.json` suchen (Titel `satzbau.json`, Ordner `Satzbau`). Bei mehreren Treffern die im Ordner `Satzbau` nehmen, der den Unterordner `Eingang` enthält.

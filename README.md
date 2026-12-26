@@ -2,7 +2,7 @@
 
 Trainingstagebuch fürs Fitnessstudio (Geräte nach McFit-Ausstattung, eigene Geräte ergänzbar). Läuft als installierbare Web-App (PWA) auf Android: eigenes Symbol, eigenes Fenster ohne Adressleiste, auch ohne Netz nutzbar. Ohne Konto, ohne Tracking; die Daten bleiben auf dem Gerät – auf Wunsch mit Abgleich über das eigene Google Drive.
 
-App: https://markusbrezing.github.io/satzbau/ · Version 1.6 · [Änderungen](CHANGELOG.md) · [Datenschutz](datenschutz.html)
+App: https://markusbrezing.github.io/satzbau/ · Version 1.7 · [Änderungen](CHANGELOG.md) · [Datenschutz](datenschutz.html)
 
 ## Funktionen
 
@@ -50,6 +50,7 @@ Erscheint nur „Verknüpfung hinzufügen“ statt „App installieren“, die S
 
 - **Daten → „Mit Google Drive verbinden“**, Google-Konto wählen, zustimmen. Die App legt in „Meine Ablage“ den Ordner **Satzbau** mit `satzbau.json` und dem Unterordner **Eingang** an. Auf jedem weiteren Gerät genauso verbinden.
 - Abgeglichen wird beim Beenden eines Trainings, beim Antippen der Statusanzeige oben rechts und mit „Jetzt abgleichen“. Die Google-Anmeldung gilt etwa eine Stunde; danach holt die App den Abgleich beim nächsten Antippen nach.
+- **Sicherungskopien (ab 1.7):** Nach jedem beendeten Training kommt eine vollständige Kopie nach `Satzbau/Sicherungen` (`satzbau-JJJJ-MM-TT-HHMM.json`). Kopien älter als 30 Tage wandern in den Drive-Papierkorb, die neuesten drei bleiben immer. Zurückholen: Datei in Drive herunterladen, dann **Daten → Sicherung einspielen**.
 - **Claude** (mit verbundenem Google Drive) kann `satzbau.json` lesen und neue Pläne als Datei in `Satzbau/Eingang` ablegen. In der App den Schalter „Pläne von Claude übernehmen“ einschalten; Vorschläge erscheinen beim Abgleich mit Vorschau und werden nur nach „Übernehmen“ übernommen. Format: [docs/CLAUDE-PLAENE.md](docs/CLAUDE-PLAENE.md).
 - Erscheint „App nicht überprüft“: Erweitert → Weiter zu Satzbau (solange die App bei Google im Testmodus ist).
 - Trennen: Daten → „Drive trennen“; Kopie löschen: „Daten in Drive löschen“.

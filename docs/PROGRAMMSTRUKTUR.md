@@ -302,6 +302,8 @@ Plan: `docs/F7-DRIVE-ABGLEICH-PLAN.md`. Anleitung für Claude: `docs/CLAUDE-PLAE
 | Statusanzeige oder „Jetzt abgleichen“ | `driveSync(true)` |
 | zurück in die App, wieder online | `driveSync(false)`, nur mit gültigem Token |
 
+**Sicherungskopien (ab 1.7, Zeilen 654–666):** `finishWorkout` setzt `DR.kopie`; `driveSync` ruft nach dem Abgleich `sicherungskopie(ord, i)` auf. Die Kopie (`kopieText` = `exportJSON` + `art` + `katalog`) kommt als neue Datei nach `Satzbau/Sicherungen` (`appProperties.satzbau` = `sicherungen`/`sicherung`). Bei Fehler oder ohne Netz bleibt `DR.kopie` gesetzt und der nächste Abgleich holt sie nach. Danach kommen Kopien älter als `KOPIE_TAGE` (30) in den Papierkorb, die neuesten `KOPIE_MIN` (3) bleiben. `importJSON` gibt zurückgeholten, vorher gelöschten Trainings eine neue Änderungszeit, damit der Lösch-Vermerk in Drive sie nicht erneut entfernt.
+
 **Bereiche:** `drive.file` (nur eigene Dateien der App); `drive.readonly` nur mit Schalter „Pläne von Claude übernehmen“, weil Claudes Dateien nicht von der App angelegt sind.
 
 **Client-ID:** `GOOGLE_CLIENT_ID` in `index.html`. Zum Testen lässt sie sich im Browser mit `localStorage.setItem('satzbau.clientId', '…')` überschreiben.
