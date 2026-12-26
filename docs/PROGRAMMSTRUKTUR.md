@@ -1,6 +1,6 @@
 # Satzbau – Programmstruktur
 
-Stand: Version 1.5.1 (28.10.2026). Zeilenangaben beziehen sich auf `index.html` in Version 1.5 (1.5.1 verschiebt sie um wenige Zeilen).
+Stand: Version 1.6 (18.12.2026). Zeilenangaben in Abschnitt 3 beziehen sich auf Version 1.5; die neuen Bereiche von 1.6 stehen in Abschnitt 12 mit eigenen Zeilenangaben.
 
 ## 1. Überblick
 
@@ -14,7 +14,8 @@ Browser (Chrome/Android)
  ├─ manifest.webmanifest  Installation als App
  ├─ sw.js ............. Service Worker: offline, Netz zuerst
  ├─ IndexedDB "satzbau" Hauptspeicher: meta, workouts, zustand
- └─ localStorage ...... "kraftbuch.v1" = Spiegelkopie bzw. Rückfall ohne IndexedDB
+ ├─ localStorage ...... "kraftbuch.v1" = Spiegelkopie bzw. Rückfall ohne IndexedDB, "satzbau.drive" = Drive-Status
+ └─ Google Drive ...... optional (ab 1.6): Ordner Satzbau/satzbau.json, Satzbau/Eingang (Pläne von Claude)
 ```
 
 ## 2. Dateien und Ordner
@@ -23,11 +24,11 @@ Browser (Chrome/Android)
 
 | Datei | Größe | Zweck |
 |---|---|---|
-| `index.html` | ca. 143 KB, 1301 Zeilen | komplette App |
-| `datenschutz.html` | 6 KB | Datenschutzerklärung (Verantwortlicher, lokale Speicherung, GitHub Pages, Rechte) |
+| `index.html` | ca. 165 KB, 1508 Zeilen | komplette App |
+| `datenschutz.html` | 9 KB | Datenschutzerklärung (Verantwortlicher, lokale Speicherung, Google Drive, GitHub Pages, Rechte) |
 | `fonts/` | 6 × ca. 22 KB + `OFL.txt` | Barlow 400/500/600, Barlow Condensed 500/600/700, Teilmenge latin |
 | `manifest.webmanifest` | 1,3 KB | Name, Farben, Icons, Schnellzugriffe (Training, Übersicht, Verlauf) |
-| `sw.js` | 1,5 KB | Service Worker, Cache `satzbau-v5` |
+| `sw.js` | 1,6 KB | Service Worker, Cache `satzbau-v6` |
 | `icons/` | 4 Dateien | `favicon.svg`, `icon-192.png`, `icon-512.png`, `icon-maskable-512.png` |
 | `README.md` | | Funktionen, Veröffentlichung, Installation, Datenhinweise |
 | `CHANGELOG.md` | | Versionen 1.0–1.5.1 |
@@ -60,7 +61,7 @@ Browser (Chrome/Android)
 | 440–470 | Plausibilität | `PLAUS`, `refKg` (phasenabhängig), `plausRange`, `checkSet`, `ctxOf`, `askPlaus`, `badSets`, `nextTemplate` |
 | 471–503 | Körpergewicht | `bodyList`, `setBody`, `delBody`, `bodyTrend`, `bodyChart`, `vBody` |
 | 504–520 | Progressionsampel | `AMPEL`, `ampel` (ohne Erholung), `ampPill`, `planAmpel` |
-| 521–564 | Cloud | `initCloud`, `pull`, `push`, `setSync` – nur im Claude-Artefakt wirksam |
+| 521–564 | ~~Cloud~~ | in 1.6 ersetzt durch Drive-Abgleich, siehe Abschnitt 12 |
 | 565–652 | Aktionen | `startWorkout` (mit Phase), `newBlock`, `prevSet`, Pausentimer, `toast`, `openSheet`/`ask`, `pickExercise`, **`exForm`/`exCreate`** (neues Gerät), **`computePrs`/`recomputePrs`**, `finishWorkout` |
 | 653–718 | Import/Export | Strong-CSV, `exportJSON` (mit `appVersion`), `exportCSV`, `importJSON` (inkl. Trainingstage und Zyklus), `saveFile` |
 | 719–747 | Startbildschirm | `snoozed`, `backupHint`, `redHint`, `vTraining` |
@@ -99,7 +100,9 @@ S = {
   },
   workouts: { <id>: Workout },           // IndexedDB: Bereich "workouts", Schlüssel id
   active:   Workout | null,              // ┐
-  pending, deleted, metaDirty,           // │ IndexedDB: Bereich "zustand", Schlüssel "zustand"
+  deleted: { <id>: Zeitpunkt },         // │ IndexedDB: Bereich "zustand", Schlüssel "zustand"
+  stand: { plaene, einst, geraete{}, koerper{} },  // │ Änderungszeiten {h, ts, del?} (ab 1.6)
+  eingang: { <Drive-Datei-ID>: Zeitpunkt },        // │ erledigte Vorschläge von Claude
   lastBackup: Zeitstempel | null,        // │
   snooze: { backup?, rot? }              // ┘ „Später“ bei Hinweisen
 }
@@ -136,8 +139,8 @@ Die JSON-Sicherung (`exportJSON`) enthält `{ app:'satzbau', version:1, appVersi
 ### 6.1 Start
 1. localStorage prüfen (`lsOk`).
 2. `await loadState()` – siehe Abschnitt 5.
-3. Standardpläne setzen, falls leer; `ensurePlanColors()`; `booted=true`; ggf. speichern.
-4. Tab aus der Adresse (`#training`, `#uebersicht`, …), `render()`, Umzugsmeldung, `initCloud()`.
+3. Standardpläne setzen, falls leer; `ensurePlanColors()`; ohne gespeicherte Änderungszeiten (neue Installation, Umstieg von 1.5) `stempeln(…, 0)`; `booted=true`; ggf. speichern.
+4. Tab aus der Adresse (`#training`, `#uebersicht`, …), `render()`, Umzugsmeldung, `driveStart()` (Status; Google-Skript nur, wenn verbunden).
 5. Service Worker registrieren, dauerhaften Speicher anfordern.
 
 ### 6.2 Darstellung
@@ -236,8 +239,8 @@ Pläne ohne gültige Farbe bekommen die erste freie Farbe 1–6. Trainings ohne 
 
 | Anfrage | Strategie |
 |---|---|
-| eigene Dateien | Netz zuerst, Kopie in Cache `satzbau-v5`; offline aus dem Cache, Navigation fällt auf `index.html` zurück |
-| fremde Server | werden nicht angefragt und nicht abgefangen |
+| eigene Dateien | Netz zuerst, Kopie in Cache `satzbau-v6`; offline aus dem Cache, Navigation fällt auf `index.html` zurück |
+| fremde Server | nicht abgefangen, nicht zwischengespeichert (Google-Anmeldung und Drive ab 1.6) |
 
 Beim Installieren werden `SHELL` (App, Datenschutzseite, Manifest, Icons, Schriften) vorab geladen. Ändert sich die Dateiliste, `SHELL` anpassen und `CACHE` hochzählen.
 
@@ -274,3 +277,34 @@ bash ~/bin/satzbau-veroeffentlichen.sh   # Commit + Push (oder Desktop-Starter)
 ## 11. Tests
 
 Die Funktionen von 1.3–1.5 wurden im Browser (Chromium, 380 px breit, hell und dunkel) geprüft: Umzug und Rückfall des Speichers, Speichern bei sofortigem Neuladen, Geräte anlegen/bearbeiten/ausblenden/löschen, Plan-Farben und Kalender, Trainingstage, Training bearbeiten mit Neuberechnung der Bestwerte, Trainingsphasen mit festgelegtem Datum, Offline-Betrieb, Datenschutzseite, keine Anfragen an fremde Server. Offene Punkte stehen in `FEHLENDE-FUNKTIONEN.md`.
+
+## 12. Drive-Abgleich und Pläne von Claude (ab 1.6)
+
+Plan: `docs/F7-DRIVE-ABGLEICH-PLAN.md`. Anleitung für Claude: `docs/CLAUDE-PLAENE.md`.
+
+| Zeilen (1.6) | Bereich | Inhalt |
+|---|---|---|
+| 528–530 | Statusanzeige | `setSync`; `#sync` ist antippbar (`data-a="sync"` = jetzt abgleichen) |
+| 531–594 | Änderungszeiten | `stab` (sortiertes JSON), `teile`, `normStand`, **`stempeln`**, `normDeleted`, `wVer`, **`mergeDrive`** |
+| 595–701 | Drive | `GOOGLE_CLIENT_ID`, `DR` (localStorage `satzbau.drive`), `ladeGis`, `token`, `gfetch`, `suche`/`apSuche`/`apOrdner`, `hochladen`, `katalog`, `driveText`/`driveLesen`, `drStatus`, **`driveSync`**, `push`, `driveVerbinden`/`driveTrennen`/`driveLoeschen` |
+| 702–754 | Claude-Eingang | `exAufloesen`, `leseVorschlag`, `eingangPruefen`, `zeigeEingang`, `eingangErledigt`, `vDrive` |
+
+**Änderungszeiten.** `saveLocalNow` ruft `stempeln(S.stand, S.meta, jetzt)`: Je Bereich wird ein Prüfwert gebildet (Pläne als Ganzes, Einstellungen `restSec restTyp kern kernSet planTage zyklus` als Ganzes, Geräte je ID, Körpergewicht je Datum); nur bei Abweichung gibt es eine neue Zeit, fehlende Einträge bekommen einen Lösch-Vermerk. Trainings tragen ihre Zeit selbst (`edited` bzw. `end`); gelöschte Trainings stehen mit Zeitpunkt in `S.deleted` (365 Tage).
+
+**Zusammenführen** (`mergeDrive(lokal, drive)`): je Bereich gewinnt die jüngere Zeit, bei Gleichstand Drive (außer Drive ist leer). Trainings nach ID, jüngere Version gewinnt; ein Lösch-Vermerk gewinnt, wenn er nicht älter als das Training ist. Neue Installationen und der Umstieg von 1.5 starten mit Zeit 0, damit Standardpläne nie echte Daten überschreiben.
+
+**Ablauf `driveSync(interaktiv)`**: Ordner `Satzbau` und `Eingang` finden oder anlegen (erkannt an `appProperties.satzbau` = `ordner`/`eingang`/`daten`) → `satzbau.json` lesen → stempeln → zusammenführen → lokal übernehmen → hochladen, wenn Drive abweicht → bei eingeschaltetem Claude-Eingang neue Dateien in `Eingang` prüfen. Token nur im Speicher (ca. 1 h); ohne Token und ohne Nutzeraktion wird nichts angefragt, Status „wird nachgeholt“.
+
+| Auslöser | Aufruf |
+|---|---|
+| Training beenden | `push(true)` → sofort `driveSync(true)` |
+| Änderung (Plan, Gerät, Einstellung, Training bearbeiten/löschen, Import) | `push()` → mit gültigem Token nach 1,5 s abgleichen |
+| Statusanzeige oder „Jetzt abgleichen“ | `driveSync(true)` |
+| zurück in die App, wieder online | `driveSync(false)`, nur mit gültigem Token |
+
+**Bereiche:** `drive.file` (nur eigene Dateien der App); `drive.readonly` nur mit Schalter „Pläne von Claude übernehmen“, weil Claudes Dateien nicht von der App angelegt sind.
+
+**Client-ID:** `GOOGLE_CLIENT_ID` in `index.html`. Zum Testen lässt sie sich im Browser mit `localStorage.setItem('satzbau.clientId', '…')` überschreiben.
+
+**Tests (1.6):** Playwright mit nachgebauter Google-Anmeldung und Drive-API, zwei Geräte: Verbinden, Training und Planänderung übertragen, neue Installation überschreibt nichts, Löschen von Training und Körpergewicht, gleichzeitige Änderungen, Geräte-Einstellung, Claude-Vorschlag (neu, ersetzen, Name statt ID, unbekanntes Gerät, kaputte Datei, kein zweites Mal), Offline, Neustart, Daten in Drive löschen; keine Google-Anfrage vor dem Verbinden; Umstieg einer echten 1.5.1-Sicherung (12 Trainings, 6 Pläne) ohne Verlust.
+

@@ -1,8 +1,8 @@
 # Satzbau
 
-Trainingstagebuch fürs Fitnessstudio (Geräte nach McFit-Ausstattung, eigene Geräte ergänzbar). Läuft als installierbare Web-App (PWA) auf Android: eigenes Symbol, eigenes Fenster ohne Adressleiste, auch ohne Netz nutzbar. Ohne Konto, ohne Tracking, alle Daten bleiben auf dem Gerät.
+Trainingstagebuch fürs Fitnessstudio (Geräte nach McFit-Ausstattung, eigene Geräte ergänzbar). Läuft als installierbare Web-App (PWA) auf Android: eigenes Symbol, eigenes Fenster ohne Adressleiste, auch ohne Netz nutzbar. Ohne Konto, ohne Tracking; die Daten bleiben auf dem Gerät – auf Wunsch mit Abgleich über das eigene Google Drive.
 
-App: https://markusbrezing.github.io/satzbau/ · Version 1.5.1 · [Änderungen](CHANGELOG.md) · [Datenschutz](datenschutz.html)
+App: https://markusbrezing.github.io/satzbau/ · Version 1.6 · [Änderungen](CHANGELOG.md) · [Datenschutz](datenschutz.html)
 
 ## Funktionen
 
@@ -18,6 +18,7 @@ App: https://markusbrezing.github.io/satzbau/ · Version 1.5.1 · [Änderungen](
 - Abgeschlossene Trainings nachträglich bearbeiten (Sätze, Datum, Dauer, Übungen)
 - Plausibilitätsprüfung für Gewicht und Wiederholungen (Rückfrage bei ungewöhnlichen Werten)
 - Import aus Strong (CSV), Sicherung und Wiederherstellung (JSON), Export als CSV für Excel
+- Optional: Abgleich über das eigene Google Drive (mehrere Geräte, Handywechsel) und Trainingspläne von Claude übernehmen
 
 ## 1. Auf GitHub Pages veröffentlichen
 
@@ -36,14 +37,24 @@ Erscheint nur „Verknüpfung hinzufügen“ statt „App installieren“, die S
 
 ## Daten und Sicherung
 
-- Alle Daten liegen **nur im Browser dieses Geräts**: in der Browser-Datenbank IndexedDB („satzbau“), zusätzlich als Spiegelkopie in `localStorage` („kraftbuch.v1“). Ohne IndexedDB arbeitet die App nur mit `localStorage`. Es gibt keinen Server und keine Synchronisierung zwischen Geräten.
+- Alle Daten liegen **nur im Browser dieses Geräts**: in der Browser-Datenbank IndexedDB („satzbau“), zusätzlich als Spiegelkopie in `localStorage` („kraftbuch.v1“). Ohne IndexedDB arbeitet die App nur mit `localStorage`. Es gibt keinen Server des Betreibers. Abgleich zwischen Geräten nur über das eigene Google Drive (siehe unten).
 - Beim ersten Start von Version 1.4 oder neuer werden vorhandene Daten aus `localStorage` automatisch in die Datenbank übernommen; der alte Stand bleibt unter „kraftbuch.v1.vor-1.4“ erhalten.
 - Unter **Daten** zeigt die App Speicherart, dauerhaften Speicher, belegten Platz und die letzte Sicherung. Fehlt eine Sicherung, erinnert der Startbildschirm daran.
 - Löscht man in Chrome die Website-Daten (oder entfernt die App samt Daten), sind die Trainings weg. Deshalb regelmäßig unter **Daten → Sicherung (JSON)** exportieren. Die Datei landet im Ordner „Downloads“.
 - Wiederherstellen oder auf ein neues Handy übertragen: **Daten → Sicherung einspielen**.
 - **Umzug aus dem Claude-Artefakt:** Dort unter „Daten“ die Sicherung (JSON) exportieren und in der GitHub-Version einspielen.
-- Die Schriftarten Barlow und Barlow Condensed liegen im Ordner `fonts/` (SIL Open Font License, siehe `fonts/OFL.txt`). Die App lädt nichts von fremden Servern.
+- Die Schriftarten Barlow und Barlow Condensed liegen im Ordner `fonts/` (SIL Open Font License, siehe `fonts/OFL.txt`). Ohne Drive-Verbindung lädt die App nichts von fremden Servern.
 - **Alle Daten löschen:** Daten → „Alle Daten auf diesem Gerät löschen“ (zweifache Rückfrage).
+
+## Google Drive und Claude (ab 1.6)
+
+- **Daten → „Mit Google Drive verbinden“**, Google-Konto wählen, zustimmen. Die App legt in „Meine Ablage“ den Ordner **Satzbau** mit `satzbau.json` und dem Unterordner **Eingang** an. Auf jedem weiteren Gerät genauso verbinden.
+- Abgeglichen wird beim Beenden eines Trainings, beim Antippen der Statusanzeige oben rechts und mit „Jetzt abgleichen“. Die Google-Anmeldung gilt etwa eine Stunde; danach holt die App den Abgleich beim nächsten Antippen nach.
+- **Claude** (mit verbundenem Google Drive) kann `satzbau.json` lesen und neue Pläne als Datei in `Satzbau/Eingang` ablegen. In der App den Schalter „Pläne von Claude übernehmen“ einschalten; Vorschläge erscheinen beim Abgleich mit Vorschau und werden nur nach „Übernehmen“ übernommen. Format: [docs/CLAUDE-PLAENE.md](docs/CLAUDE-PLAENE.md).
+- Erscheint „App nicht überprüft“: Erweitert → Weiter zu Satzbau (solange die App bei Google im Testmodus ist).
+- Trennen: Daten → „Drive trennen“; Kopie löschen: „Daten in Drive löschen“.
+
+**Einrichtung (einmalig, Betreiber):** Google-Cloud-Projekt mit Drive API, OAuth-Client „Webanwendung“ mit Ursprung `https://markusbrezing.github.io`, Bereiche `drive.file` und `drive.readonly`, Client-ID in `index.html` bei `GOOGLE_CLIENT_ID` eintragen. Einzelheiten: [docs/F7-DRIVE-ABGLEICH-PLAN.md](docs/F7-DRIVE-ABGLEICH-PLAN.md).
 
 ## Lokal entwickeln (z. B. Linux Mint)
 
@@ -88,4 +99,4 @@ Der Service Worker holt eigene Dateien zuerst aus dem Netz und nutzt den Cache n
 
 ## Hinweis zum Cloud-Speicher
 
-`index.html` enthält zusätzlich Code für die Datenbank des Claude-Artefakts. Auf GitHub Pages ist dieser Teil ohne Wirkung, die Statusanzeige oben zeigt „Nur auf diesem Gerät“.
+Der frühere Abgleich über die Datenbank des Claude-Artefakts ist seit 1.6 entfernt; die Statusanzeige oben zeigt „Nur auf diesem Gerät“ oder den Stand des Drive-Abgleichs.

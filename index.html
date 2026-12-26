@@ -255,7 +255,7 @@ a{color:var(--focus)}
 <body>
 <header class="top">
   <h1 class="brand">Satzbau</h1>
-  <div class="sync" id="sync"><span class="dot"></span><span>Nur auf diesem Gerät</span></div>
+  <div class="sync" id="sync" data-a="sync" role="button" tabindex="0" title="Drive-Abgleich"><span class="dot"></span><span>Nur auf diesem Gerät</span></div>
 </header>
 <main id="view"></main>
 <div id="rest" hidden role="timer" aria-live="polite">
@@ -343,9 +343,11 @@ function clock(ms){ const s=Math.max(0,Math.floor(ms/1000)); const h=Math.floor(
    Ab 1.4 ist die Browser-Datenbank IndexedDB „satzbau“ der Hauptspeicher (Bereiche meta, workouts, zustand).
    localStorage „kraftbuch.v1“ wird als Spiegelkopie mitgeschrieben (soweit Platz) und ist der Rückfall,
    wenn IndexedDB fehlt. Der Stand vor dem Umzug bleibt unter „kraftbuch.v1.vor-1.4“ erhalten. */
-const APP_VERSION='1.5.1';
+const APP_VERSION='1.6';
 const LS='kraftbuch.v1', LS_ALT='kraftbuch.v1.vor-1.4', LS_MIG='satzbau.umzug';
-let S={meta:{kind:'meta',templates:[],exercises:{},restSec:90,restTyp:{},body:[],kern:[],kernSet:false,planTage:[1,3,5],zyklus:{aktiv:false,start:null,wiederholen:true,phasen:[],anker:[]}},workouts:{},active:null,pending:{},deleted:{},metaDirty:false,lastBackup:null,snooze:{}};
+const normStand0=()=>({plaene:{h:'',ts:0},einst:{h:'',ts:0},geraete:{},koerper:{}});
+let standNeu=true; /* true, bis ein gespeicherter Stand mit Änderungszeiten geladen ist (neue Installation oder Umstieg von 1.5) */
+let S={meta:{kind:'meta',templates:[],exercises:{},restSec:90,restTyp:{},body:[],kern:[],kernSet:false,planTage:[1,3,5],zyklus:{aktiv:false,start:null,wiederholen:true,phasen:[],anker:[]}},workouts:{},active:null,deleted:{},stand:normStand0(),eingang:{},lastBackup:null,snooze:{}};
 let view={tab:'training',sub:null};
 const clampN=(v,lo,hi,d)=>{ if(v==null||v==='') return d; v=+v; return isFinite(v)?Math.min(hi,Math.max(lo,v)):d; };
 const rid=()=>Math.random().toString(36).slice(2,8);
@@ -361,9 +363,9 @@ function normZyklus(z){
 }
 function normMeta(m){ m=m||{}; return {kind:'meta',templates:Array.isArray(m.templates)?m.templates.filter(t=>t&&t.id).map(t=>Object.assign(t,{items:Array.isArray(t.items)?t.items:[]})):[],exercises:m.exercises&&typeof m.exercises==='object'?m.exercises:{},restSec:+m.restSec||90,restTyp:m.restTyp&&typeof m.restTyp==='object'?m.restTyp:{},kern:Array.isArray(m.kern)?m.kern.filter(x=>typeof x==='string').slice(0,3):[],kernSet:!!m.kernSet,body:Array.isArray(m.body)?m.body.filter(b=>b&&/^\d{4}-\d{2}-\d{2}$/.test(b.d)&&b.kg>0).map(b=>({d:b.d,kg:+b.kg})):[],
   planTage:Array.isArray(m.planTage)?[...new Set(m.planTage.map(Number).filter(d=>Number.isInteger(d)&&d>=0&&d<=6))].sort((a,b)=>a-b):[1,3,5],zyklus:normZyklus(m.zyklus)}; }
-function applyState(j){ j=j||{}; S.meta=normMeta(j.meta); S.workouts=j.workouts&&typeof j.workouts==='object'&&!Array.isArray(j.workouts)?j.workouts:{}; S.active=j.active||null; S.pending=j.pending||{}; S.deleted=j.deleted||{}; S.metaDirty=!!j.metaDirty; S.lastBackup=+j.lastBackup||null; S.snooze=j.snooze&&typeof j.snooze==='object'?j.snooze:{}; }
-function stateJSON(at){ return {meta:S.meta,workouts:S.workouts,active:S.active,pending:S.pending,deleted:S.deleted,metaDirty:S.metaDirty,lastBackup:S.lastBackup,snooze:S.snooze,savedAt:at||Date.now()}; }
-function mergeStates(a,b){ return {meta:b.meta||a.meta,workouts:Object.assign({},a.workouts,b.workouts),active:b.active||null,pending:Object.assign({},a.pending,b.pending),deleted:Object.assign({},a.deleted,b.deleted),metaDirty:!!(a.metaDirty||b.metaDirty),lastBackup:Math.max(+a.lastBackup||0,+b.lastBackup||0)||null,snooze:Object.assign({},a.snooze,b.snooze)}; }
+function applyState(j){ j=j||{}; S.meta=normMeta(j.meta); S.workouts=j.workouts&&typeof j.workouts==='object'&&!Array.isArray(j.workouts)?j.workouts:{}; S.active=j.active||null; S.deleted=normDeleted(j.deleted); S.stand=normStand(j.stand); standNeu=!j.stand; S.eingang=j.eingang&&typeof j.eingang==='object'?j.eingang:{}; S.lastBackup=+j.lastBackup||null; S.snooze=j.snooze&&typeof j.snooze==='object'?j.snooze:{}; }
+function stateJSON(at){ return {meta:S.meta,workouts:S.workouts,active:S.active,deleted:S.deleted,stand:S.stand,eingang:S.eingang,lastBackup:S.lastBackup,snooze:S.snooze,savedAt:at||Date.now()}; }
+function mergeStates(a,b){ return {meta:b.meta||a.meta,workouts:Object.assign({},a.workouts,b.workouts),active:b.active||null,deleted:Object.assign({},a.deleted,b.deleted),stand:b.stand||a.stand,eingang:Object.assign({},a.eingang,b.eingang),lastBackup:Math.max(+a.lastBackup||0,+b.lastBackup||0)||null,snooze:Object.assign({},a.snooze,b.snooze)}; }
 
 let DB=null, store='ls', booted=false, mirrorOk=true, migrated=false, needSave=false, saveErr=null, lsOk=true, stamp=0;
 const DB_STORES=['meta','workouts','zustand'], savedW=new Map();
@@ -392,7 +394,7 @@ async function idbWrite(){
   finally{ saving=false; }
 }
 function lsWrite(){ if(store==='idb'&&!mirrorOk) return; try{ localStorage.setItem(LS,JSON.stringify(stateJSON(stamp))); }catch(e){ if(store==='idb') mirrorOk=false; else saveErr=e; } }
-function saveLocalNow(){ if(!booted) return; clearTimeout(lsT); lsT=null; stamp=Date.now(); if(store==='idb'&&DB) idbWrite(); lsWrite(); }
+function saveLocalNow(){ if(!booted) return; clearTimeout(lsT); lsT=null; stamp=Date.now(); stempeln(S.stand,S.meta,stamp); if(store==='idb'&&DB) idbWrite(); lsWrite(); }
 function saveLocal(){ if(!booted) return; clearTimeout(lsT); lsT=setTimeout(saveLocalNow,300); }
 document.addEventListener('visibilitychange',()=>{ if(document.hidden&&lsT) saveLocalNow(); });
 window.addEventListener('pagehide',()=>{ if(lsT) saveLocalNow(); });
@@ -409,7 +411,7 @@ async function loadState(){
     if(ls&&ausDb){ needSave=true; applyState(mergeStates(ausDb,ls)); }
   }catch(e){ DB=null; store=lsOk?'ls':'none'; if(ls) applyState(ls); }
 }
-async function wipeAll(){ booted=false; clearTimeout(lsT);
+async function wipeAll(){ booted=false; clearTimeout(lsT); driveTrennen(); try{ localStorage.removeItem(DR_KEY); }catch(e){}
   try{ if(DB){ const tx=DB.transaction(DB_STORES,'readwrite'); DB_STORES.forEach(n=>tx.objectStore(n).clear()); await idbDone(tx); } }catch(e){}
   [LS,LS_ALT,LS_MIG].forEach(k=>{ try{ localStorage.removeItem(k); }catch(e){} }); }
 
@@ -425,7 +427,7 @@ function visibleExIds(){ return allExIds().filter(id=>!(S.meta.exercises[id]&&S.
 function exUsage(id){ const trainings=Object.values(S.workouts).filter(w=>w&&Array.isArray(w.exercises)&&w.exercises.some(b=>b.ex===id)).length;
   return {trainings,plans:S.meta.templates.filter(t=>t.items.some(it=>it.ex===id)).map(t=>t.name),active:!!(S.active&&S.active.exercises.some(b=>b.ex===id))}; }
 function setExMeta(id,patch){ S.meta.exercises[id]=Object.assign({},S.meta.exercises[id],patch); metaChanged(); }
-let metaT; function metaChanged(){ S.metaDirty=true; saveLocal(); clearTimeout(metaT); metaT=setTimeout(push,900); }
+let metaT; function metaChanged(){ saveLocal(); clearTimeout(metaT); metaT=setTimeout(()=>push(),900); }
 function finished(){ return Object.values(S.workouts).filter(w=>w&&w.end).sort((a,b)=>b.start-a.start); }
 
 /* ---------- Verlauf je Übung ---------- */
@@ -523,49 +525,232 @@ function ampel(ex){
 const ampPill=a=>`<span class="amp ${a.c}">${AMP_TXT[a.c]}</span>`;
 function planAmpel(t){ const n={gruen:0,gelb:0,rot:0,neu:0}; t.items.forEach(it=>n[ampel(it.ex).c]++); return ['gruen','gelb','rot','neu'].filter(k=>n[k]).map(k=>`<span class="amp ${k}">${n[k]} ${AMP_TXT[k].toLowerCase()}</span>`).join(''); }
 
-/* ---------- Cloud (Datenbank des Artefakts) ---------- */
-let COL=null, pushing=false, again=false, importing=false;
+/* ---------- Statusanzeige oben ---------- */
 function setSync(state,text){ const el=$('#sync'); el.innerHTML=`<span class="dot ${state}"></span><span>${esc(text)}</span>`; }
-async function initCloud(){
-  try{
-    if(!window.claude||typeof window.claude.use!=='function'){ setSync('','Nur auf diesem Gerät'); return; }
-    const [db,user]=await Promise.all([window.claude.use('db'),window.claude.use('user')]);
-    if(!db||!user){ setSync('','Nur auf diesem Gerät'); return; }
-    const uid=await user.id(); if(!uid){ setSync('','Nur auf diesem Gerät'); return; }
-    COL=db.collection('data/users/'+uid);
-    await pull();
-    document.addEventListener('visibilitychange',()=>{ if(!document.hidden&&COL) pull().catch(()=>{}); });
-  }catch(e){ setSync('err','Sync-Fehler – Daten bleiben lokal'); }
-}
-async function call(fn){ for(let i=0;i<5;i++){ try{ return await fn(); }catch(e){ const c=e&&e.code; if(c==='unavailable'||c==='resource_exhausted'){ await sleep(500*(i+1)+Math.random()*400); continue; } throw e; } } throw {code:'unavailable',message:'Server nicht erreichbar'}; }
-async function pull(){
-  setSync('busy','Synchronisiere …');
-  const snap=await call(()=>COL.limit(1000).get());
-  let rMeta=null; const rW={};
-  snap.docs.forEach(d=>{ const v=d.data(); if(!v) return; if(d.id==='meta') rMeta=v; else if(v.kind==='workout') rW[d.id]=clone(v); });
-  if(rMeta&&!S.metaDirty){ S.meta=normMeta(clone(rMeta)); ensurePlanColors(); }
-  for(const id in rW){ if(!S.pending[id]&&!S.deleted[id]) S.workouts[id]=rW[id]; }
-  for(const id in S.workouts){ if(!rW[id]&&!S.pending[id]) delete S.workouts[id]; }
-  saveLocalNow(); render();
-  await push();
-}
-async function push(){
-  if(!COL){ saveLocal(); return; }
-  if(pushing){ again=true; return; } pushing=true;
-  try{
-    const todo=Object.keys(S.pending).length+Object.keys(S.deleted).length+(S.metaDirty?1:0);
-    let n=0; if(todo) setSync('busy',`Speichere … 0/${todo}`);
-    for(const id of Object.keys(S.deleted)){ await call(()=>COL.doc(id).delete()); delete S.deleted[id]; n++; }
-    if(S.metaDirty){ S.metaDirty=false; const m=clone(S.meta); try{ await call(()=>COL.doc('meta').set(m)); }catch(e){ S.metaDirty=true; throw e; } n++; }
-    for(const id of Object.keys(S.pending)){ const w=S.workouts[id]; if(w) await call(()=>COL.doc(id).set(clone(w))); delete S.pending[id]; n++; if(importing){ setSync('busy',`Speichere … ${n}/${todo}`); await sleep(120); } }
-    saveLocalNow(); setSync('ok','Gespeichert');
-  }catch(e){
-    saveLocalNow();
-    const c=e&&e.code;
-    setSync('err', c==='quota_exceeded'?'Speicher voll – lokal gesichert':c==='invalid_argument'?'Speichern abgelehnt – lokal gesichert':'Offline – wird nachgeholt');
-  }finally{ pushing=false; if(again){ again=false; push(); } }
-}
-window.addEventListener('online',()=>push());
+
+/* ---------- Änderungszeiten (Grundlage für den Drive-Abgleich) ----------
+   S.stand hält je Bereich einen Prüfwert (h) und die Zeit der letzten Änderung (ts):
+   plaene (alle Pläne samt Reihenfolge), einst (Pausen, Kernübungen, Trainingstage, Trainingsverlauf),
+   geraete {id:…} und koerper {datum:…}. stempeln() vergleicht den aktuellen Stand mit den Prüfwerten;
+   nur echte Änderungen bekommen eine neue Zeit. Fehlt ein Gerät oder Körpergewicht, das vorher da war,
+   entsteht ein Lösch-Vermerk {del:true}. Trainings tragen ihre Zeit selbst (edited bzw. end),
+   gelöschte Trainings stehen mit Zeitpunkt in S.deleted. */
+const EINST_KEYS=['restSec','restTyp','kern','kernSet','planTage','zyklus'];
+function stab(o){ if(o===undefined) return 'null'; if(o===null||typeof o!=='object') return JSON.stringify(o); if(Array.isArray(o)) return '['+o.map(stab).join(',')+']';
+  return '{'+Object.keys(o).filter(k=>o[k]!==undefined).sort().map(k=>JSON.stringify(k)+':'+stab(o[k])).join(',')+'}'; }
+function teile(m){ m=m||{}; const ex=m.exercises||{}, g={}, k={};
+  Object.keys(ex).forEach(id=>{ g[id]=hash(stab(ex[id])); });
+  (m.body||[]).forEach(b=>{ k[b.d]=hash(String(b.kg)); });
+  return {plaene:hash(stab(m.templates||[])),einst:hash(stab(EINST_KEYS.map(x=>m[x]))),geraete:g,koerper:k}; }
+function normStand(st){ st=st&&typeof st==='object'?st:{};
+  const e=o=>{ const r={h:'',ts:0}; if(o&&typeof o==='object'){ r.h=String(o.h||''); r.ts=+o.ts||0; if(o.del) r.del=true; } return r; };
+  const map=o=>{ const r={}; if(o&&typeof o==='object'&&!Array.isArray(o)) for(const k in o) r[k]=e(o[k]); return r; };
+  return {plaene:e(st.plaene),einst:e(st.einst),geraete:map(st.geraete),koerper:map(st.koerper)}; }
+function stempeln(st,m,now){ const t=teile(m); let ch=false;
+  const one=(o,h)=>{ if(o.h!==h||o.del){ o.h=h; o.ts=now; delete o.del; ch=true; } };
+  one(st.plaene,t.plaene); one(st.einst,t.einst);
+  ['geraete','koerper'].forEach(b=>{ const cur=t[b], s=st[b];
+    for(const k in cur){ if(!s[k]) s[k]={h:'',ts:0}; one(s[k],cur[k]); }
+    for(const k in s){ if(!(k in cur)&&!s[k].del){ s[k]={h:'',ts:now,del:true}; ch=true; } } });
+  return ch; }
+function normDeleted(d){ const r={}; if(d&&typeof d==='object') for(const k in d){ const v=+d[k]; if(v>0) r[k]=v; } return r; }
+const wVer=w=>+(w&&(w.edited||w.end||w.start))||0;
+
+/* Zwei Stände zusammenführen (lokal L, Drive R). Reine Funktion: verändert L und R nicht.
+   Bei gleicher Änderungszeit gewinnt Drive, außer Drive ist leer und lokal nicht. */
+function mergeDrive(L,R,now){ now=now||Date.now();
+  const Ls=normStand(L.stand), Rs=normStand(R.stand), Lm=normMeta(clone(L.meta||{})), Rm=normMeta(clone(R.meta||{}));
+  const m=Lm, st=normStand(clone(Ls));
+  const rVor=(l,r,rLeer,lLeer)=>r.ts>l.ts||(r.ts===l.ts&&!(rLeer&&!lLeer));
+  if(rVor(Ls.plaene,Rs.plaene,!Rm.templates.length,!Lm.templates.length)){ m.templates=Rm.templates; st.plaene=Rs.plaene; }
+  if(rVor(Ls.einst,Rs.einst,false,false)){ EINST_KEYS.forEach(k=>{ m[k]=Rm[k]; }); st.einst=Rs.einst; }
+  const gIds=new Set([...Object.keys(Ls.geraete),...Object.keys(Rs.geraete),...Object.keys(Lm.exercises),...Object.keys(Rm.exercises)]), ex={};
+  gIds.forEach(id=>{ const l=Ls.geraete[id]||{h:'',ts:0}, r=Rs.geraete[id]||{h:'',ts:0}, inL=id in Lm.exercises, inR=id in Rm.exercises;
+    const nimmR=r.ts>l.ts||(r.ts===l.ts&&(inR||(r.del&&!inL)));
+    const w=nimmR?r:l, src=nimmR?Rm.exercises:Lm.exercises, sonst=nimmR?Lm.exercises:Rm.exercises;
+    if(Ls.geraete[id]||Rs.geraete[id]) st.geraete[id]=clone(w);
+    if(w.del) return; if(id in src) ex[id]=src[id]; else if(id in sonst) ex[id]=sonst[id]; });
+  m.exercises=ex;
+  const Lb=Object.fromEntries(Lm.body.map(b=>[b.d,b.kg])), Rb=Object.fromEntries(Rm.body.map(b=>[b.d,b.kg])), body=[];
+  new Set([...Object.keys(Ls.koerper),...Object.keys(Rs.koerper),...Object.keys(Lb),...Object.keys(Rb)]).forEach(d=>{
+    const l=Ls.koerper[d]||{h:'',ts:0}, r=Rs.koerper[d]||{h:'',ts:0}, inL=d in Lb, inR=d in Rb;
+    const nimmR=r.ts>l.ts||(r.ts===l.ts&&(inR||(r.del&&!inL)));
+    const w=nimmR?r:l, kg=nimmR?(inR?Rb[d]:Lb[d]):(inL?Lb[d]:Rb[d]);
+    if(Ls.koerper[d]||Rs.koerper[d]) st.koerper[d]=clone(w);
+    if(!w.del&&kg>0) body.push({d,kg}); });
+  m.body=body.sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:0);
+  const Ld=normDeleted(L.deleted), Rd=normDeleted(R.deleted), del={}, grenze=now-365*864e5;
+  new Set([...Object.keys(Ld),...Object.keys(Rd)]).forEach(id=>{ const t=Math.max(Ld[id]||0,Rd[id]||0); if(t>=grenze) del[id]=t; });
+  const Lw=L.workouts||{}, Rw=R.workouts||{}, ws={};
+  new Set([...Object.keys(Lw),...Object.keys(Rw)]).forEach(id=>{ const l=Lw[id], r=Rw[id];
+    const w=l&&r?(wVer(r)>wVer(l)?r:l):(l||r); if(!w||!w.end) return;
+    const g=Math.max(Ld[id]||0,Rd[id]||0); if(g&&g>=wVer(w)) return;
+    if(g) delete del[id]; ws[id]=clone(w); });
+  const ein=Object.assign({},R.eingang||{},L.eingang||{});
+  const t=teile(m); st.plaene.h=t.plaene; st.einst.h=t.einst;
+  for(const k in t.geraete) if(st.geraete[k]&&!st.geraete[k].del) st.geraete[k].h=t.geraete[k];
+  for(const k in t.koerper) if(st.koerper[k]&&!st.koerper[k].del) st.koerper[k].h=t.koerper[k];
+  return {meta:m,workouts:ws,deleted:del,stand:st,eingang:ein}; }
+
+/* ---------- Drive-Abgleich ----------
+   Optional. Erst nach „Mit Google Drive verbinden“ lädt die App die Google-Anmeldung (Google Identity Services,
+   Token-Modell). Bereich drive.file: Die App sieht nur, was sie selbst angelegt hat – Ordner „Satzbau“,
+   darin satzbau.json und den Unterordner „Eingang“. Für „Pläne von Claude übernehmen“ kommt drive.readonly dazu,
+   damit die App Dateien lesen kann, die Claude in „Eingang“ abgelegt hat. Zugangstoken nur im Arbeitsspeicher. */
+const GOOGLE_CLIENT_ID='31021465243-hhs4b4s2glduks556826n3ej8nsvilhp.apps.googleusercontent.com';
+const SC_FILE='https://www.googleapis.com/auth/drive.file', SC_READ='https://www.googleapis.com/auth/drive.readonly', GAPI='https://www.googleapis.com';
+const DR_KEY='satzbau.drive';
+let DR={verbunden:false,letzter:0,offen:false,fehler:'',claude:false};
+try{ DR=Object.assign(DR,JSON.parse(localStorage.getItem(DR_KEY)||'{}')); }catch(e){}
+function drSave(){ try{ localStorage.setItem(DR_KEY,JSON.stringify(DR)); }catch(e){} }
+function clientId(){ try{ return localStorage.getItem('satzbau.clientId')||GOOGLE_CLIENT_ID; }catch(e){ return GOOGLE_CLIENT_ID; } }
+let gisP=null, TOK=null, syncing=null, syncAgain=false, pushT=null, EQ=[];
+function ladeGis(){ if(window.google&&google.accounts&&google.accounts.oauth2) return Promise.resolve(); if(gisP) return gisP;
+  gisP=new Promise((res,rej)=>{ const s=document.createElement('script'); s.src='https://accounts.google.com/gsi/client'; s.async=true;
+    s.onload=()=>res(); s.onerror=()=>{ gisP=null; s.remove(); rej(new Error('Google-Anmeldung nicht erreichbar – offline?')); }; document.head.appendChild(s); });
+  return gisP; }
+const tokGueltig=lesen=>!!TOK&&TOK.bis>Date.now()+60000&&(!lesen||TOK.sc.includes(SC_READ));
+async function token(interaktiv){ const lesen=DR.claude;
+  if(tokGueltig(lesen)) return TOK.t;
+  if(!interaktiv) throw {code:'kein-token'};
+  if(!clientId()) throw new Error('Google-Zugang ist noch nicht eingerichtet (Client-ID fehlt).');
+  await ladeGis();
+  return new Promise((res,rej)=>{
+    const c=google.accounts.oauth2.initTokenClient({client_id:clientId(),scope:[SC_FILE].concat(lesen?[SC_READ]:[]).join(' '),include_granted_scopes:true,
+      callback:r=>{ if(!r||r.error){ rej(new Error(r&&r.error==='access_denied'?'Zugriff nicht erlaubt':'Anmeldung fehlgeschlagen'+(r&&r.error?` (${r.error})`:''))); return; }
+        if(!google.accounts.oauth2.hasGrantedAllScopes(r,SC_FILE)){ rej(new Error('Ohne Zugriff auf Drive ist kein Abgleich möglich.')); return; }
+        TOK={t:r.access_token,bis:Date.now()+(+r.expires_in||3600)*1000,sc:String(r.scope||'').split(' ')};
+        if(lesen&&!TOK.sc.includes(SC_READ)){ DR.claude=false; drSave(); toast('Ohne Lesezugriff können keine Pläne von Claude übernommen werden'); }
+        res(TOK.t); },
+      error_callback:e=>rej(new Error(e&&e.type==='popup_failed_to_open'?'Google-Fenster blockiert – Pop-ups für diese Seite erlauben':e&&e.type==='popup_closed'?'Google-Fenster geschlossen':'Anmeldung fehlgeschlagen'))});
+    c.requestAccessToken({prompt:DR.verbunden?'':'consent'}); }); }
+async function gfetch(url,opt,interaktiv){ opt=opt||{}; const t=await token(interaktiv);
+  let r; try{ r=await fetch(GAPI+url,Object.assign({},opt,{headers:Object.assign({Authorization:'Bearer '+t},opt.headers||{})})); }
+  catch(e){ throw {code:'offline'}; }
+  if(r.status===401){ TOK=null; throw {code:'kein-token'}; }
+  if(!r.ok){ let m=''; try{ m=(await r.json()).error.message; }catch(e){} throw new Error(`Drive antwortet mit Fehler ${r.status}${m?': '+m:''}`); }
+  return r; }
+const dq=s=>String(s).replace(/\\/g,'\\\\').replace(/'/g,"\\'");
+async function suche(q,i){ const r=await gfetch('/drive/v3/files?'+new URLSearchParams({q,spaces:'drive',fields:'files(id,name,mimeType,createdTime)',orderBy:'createdTime',pageSize:'100'}),{},i); return (await r.json()).files||[]; }
+async function apSuche(art,parent,i,extra){ return suche(`appProperties has { key='satzbau' and value='${art}' } and '${dq(parent)}' in parents and trashed=false${extra||''}`,i); }
+async function apOrdner(art,name,parent,i){ const f=await apSuche(art,parent,i," and mimeType='application/vnd.google-apps.folder'"); if(f.length) return f[0].id;
+  const r=await gfetch('/drive/v3/files?fields=id',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,mimeType:'application/vnd.google-apps.folder',parents:[parent],appProperties:{satzbau:art}})},i);
+  return (await r.json()).id; }
+async function hochladen(id,parent,text,i){
+  if(id){ await gfetch(`/upload/drive/v3/files/${encodeURIComponent(id)}?uploadType=media`,{method:'PATCH',headers:{'Content-Type':'application/json'},body:text},i); return id; }
+  const b='satzbau-'+rid()+rid(), meta={name:'satzbau.json',mimeType:'application/json',parents:[parent],appProperties:{satzbau:'daten'}};
+  const body=`--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(meta)}\r\n--${b}\r\nContent-Type: application/json\r\n\r\n${text}\r\n--${b}--`;
+  const r=await gfetch('/upload/drive/v3/files?uploadType=multipart&fields=id',{method:'POST',headers:{'Content-Type':'multipart/related; boundary='+b},body},i); return (await r.json()).id; }
+function katalog(){ return allExIds().map(id=>{ const e=getEx(id), o={id,name:e.name,gruppe:e.group,typ:e.typ,schritt:e.schritt,repMin:e.repMin,repMax:e.repMax}; if(e.custom) o.eigenes=true; if(e.hidden) o.ausgeblendet=true; return o; }); }
+const lokal=()=>({meta:S.meta,workouts:Object.fromEntries(finished().map(w=>[w.id,w])),deleted:S.deleted,stand:S.stand,eingang:S.eingang});
+const kernHash=x=>hash(stab({m:normMeta(clone(x.meta||{})),w:x.workouts||{},d:normDeleted(x.deleted),s:normStand(x.stand),e:x.eingang||{}}));
+function driveLesen(j){ if(!j||j.app!=='satzbau') throw new Error('satzbau.json in Drive ist keine Satzbau-Datei');
+  const ws={}; (Array.isArray(j.workouts)?j.workouts:Object.values(j.workouts||{})).forEach(w=>{ if(w&&w.id&&w.end) ws[w.id]=w; });
+  return {meta:j.meta||{},workouts:ws,deleted:j.deleted||{},stand:j.stand||null,eingang:j.eingang&&typeof j.eingang==='object'?j.eingang:{}}; }
+function driveText(){ return JSON.stringify({app:'satzbau',art:'abgleich',format:2,appVersion:APP_VERSION,gespeichert:new Date().toISOString(),
+  hilfe:'Trainingspläne stehen in meta.templates, Geräte-IDs in katalog. Neue oder geänderte Pläne nicht hier eintragen, sondern als eigene Datei in den Ordner Satzbau/Eingang legen. Format: https://markusbrezing.github.io/satzbau/docs/CLAUDE-PLAENE.md',
+  meta:S.meta,workouts:finished(),deleted:S.deleted,stand:S.stand,eingang:S.eingang,katalog:katalog()},null,1); }
+const uhr=t=>new Date(t).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'});
+function drStatus(){ if(!DR.verbunden){ setSync('','Nur auf diesem Gerät'); return; }
+  if(DR.fehler) setSync('err','Drive-Fehler – antippen'); else if(DR.offen) setSync('busy','Drive: wird nachgeholt');
+  else setSync('ok',DR.letzter?`Drive: ${new Date(DR.letzter).toDateString()===new Date().toDateString()?uhr(DR.letzter):dateFmt.format(DR.letzter)}`:'Drive verbunden'); }
+function driveSync(interaktiv){ if(!DR.verbunden) return Promise.resolve(false);
+  if(syncing){ syncAgain=true; return syncing; }
+  syncing=(async()=>{ const i=!!interaktiv;
+    try{ setSync('busy','Drive: abgleichen …');
+      const ord=await apOrdner('ordner','Satzbau','root',i); await apOrdner('eingang','Eingang',ord,i);
+      const f=(await apSuche('daten',ord,i))[0];
+      let remote=null; if(f){ const r=await gfetch(`/drive/v3/files/${encodeURIComponent(f.id)}?alt=media`,{},i); let j; try{ j=JSON.parse(await r.text()); }catch(e){ throw new Error('satzbau.json in Drive ist beschädigt'); } remote=driveLesen(j); }
+      stempeln(S.stand,S.meta,Date.now());
+      const L=lokal(), M=remote?mergeDrive(L,remote):L;
+      if(remote&&kernHash(M)!==kernHash(L)){ S.meta=M.meta; S.workouts=M.workouts; S.deleted=M.deleted; S.stand=M.stand; S.eingang=M.eingang;
+        ensurePlanColors(); recomputePrs(); saveLocalNow(); render(); }
+      if(!remote||kernHash(remote)!==kernHash(lokal())) await hochladen(f&&f.id,ord,driveText(),i);
+      DR.letzter=Date.now(); DR.offen=false; DR.fehler=''; drSave(); drStatus();
+      if(DR.claude&&tokGueltig(true)) await eingangPruefen(ord,i);
+      if(view.tab==='daten') render();
+      return true;
+    }catch(e){ const c=e&&e.code;
+      if(c==='kein-token'){ DR.offen=true; DR.fehler=''; }
+      else if(c==='offline'){ DR.offen=true; }
+      else { DR.fehler=String(e&&e.message||e); if(i) toast(DR.fehler); }
+      drSave(); drStatus(); if(c==='offline') setSync('busy','Offline – wird nachgeholt');
+      if(view.tab==='daten') render();
+      return false; }
+  })().finally(()=>{ syncing=null; if(syncAgain){ syncAgain=false; if(tokGueltig(DR.claude)) driveSync(false); } });
+  return syncing; }
+/* Nach jeder Änderung: lokal speichern; mit gültigem Token kurz darauf abgleichen, sonst beim nächsten Antippen/Beenden. */
+function push(interaktiv){ saveLocal(); if(!DR.verbunden) return;
+  DR.offen=true; drSave();
+  if(interaktiv){ clearTimeout(pushT); driveSync(true); return; }
+  if(tokGueltig(DR.claude)){ clearTimeout(pushT); pushT=setTimeout(()=>driveSync(false),1500); } else drStatus(); }
+function driveStart(){ drStatus(); if(DR.verbunden) ladeGis().catch(()=>{}); }
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden&&DR.verbunden&&tokGueltig(DR.claude)) driveSync(false); });
+window.addEventListener('online',()=>{ if(DR.verbunden&&tokGueltig(DR.claude)) driveSync(false); });
+async function driveVerbinden(){ if(!clientId()){ toast('Google-Zugang ist noch nicht eingerichtet'); return; }
+  DR.verbunden=true; DR.fehler=''; const ok=await driveSync(true);
+  if(!ok&&!DR.letzter){ DR.verbunden=false; drSave(); drStatus(); render(); return; }
+  toast('Mit Google Drive verbunden'); render(); }
+function driveTrennen(){ try{ if(TOK&&window.google&&google.accounts&&google.accounts.oauth2) google.accounts.oauth2.revoke(TOK.t,()=>{}); }catch(e){}
+  TOK=null; EQ=[]; DR={verbunden:false,letzter:0,offen:false,fehler:'',claude:false}; drSave(); drStatus(); }
+async function driveLoeschen(){ const i=true;
+  const ord=(await apSuche('ordner','root',i," and mimeType='application/vnd.google-apps.folder'"))[0];
+  if(ord){ for(const f of await apSuche('daten',ord.id,i)) await gfetch(`/drive/v3/files/${encodeURIComponent(f.id)}`,{method:'DELETE'},i);
+    try{ await gfetch(`/drive/v3/files/${encodeURIComponent(ord.id)}`,{method:'DELETE'},i); }catch(e){ return 'satzbau.json gelöscht. Den Ordner „Satzbau“ bitte in Drive selbst löschen.'; } }
+  return 'Daten in Drive gelöscht'; }
+
+/* ---------- Pläne von Claude (Ordner Satzbau/Eingang) ---------- */
+function exAufloesen(x){ if(typeof x!=='string'||!x.trim()) return null; if(CAT[x]||(S.meta.exercises[x]&&S.meta.exercises[x].name)) return x;
+  const n=norm(x); for(const id of allExIds()){ const e=getEx(id); if(norm(e.name)===n||e.aliases.some(a=>norm(a)===n)) return id; } return null; }
+function leseVorschlag(j){
+  if(!j||j.app!=='satzbau'||j.art!=='plaene'||!Array.isArray(j.plaene)) return {hinweis:'',plaene:[],fehler:['Keine Satzbau-Plandatei (erwartet app „satzbau“, art „plaene“).']};
+  const fehler=[], plaene=[];
+  j.plaene.slice(0,10).forEach((p,pi)=>{ if(!p||typeof p!=='object') return;
+    const name=String(p.name||`Plan ${pi+1}`).replace(/\s+/g,' ').trim().slice(0,40), items=[];
+    (Array.isArray(p.items)?p.items:[]).slice(0,20).forEach(it=>{ const roh=it&&(it.ex||it.name), id=exAufloesen(roh);
+      if(!id){ fehler.push(`${name}: Gerät „${String(roh||'?').slice(0,40)}“ unbekannt – ausgelassen`); return; }
+      const e=getEx(id); let a=Math.round(clampN(it.repMin,1,50,e.repMin)), b=Math.round(clampN(it.repMax,1,50,e.repMax)); if(b<a) [a,b]=[b,a];
+      items.push({ex:id,sets:Math.round(clampN(it.sets,1,10,3)),repMin:a,repMax:b}); });
+    if(!items.length){ fehler.push(`${name}: keine gültigen Übungen – ausgelassen`); return; }
+    const alt=typeof p.id==='string'?S.meta.templates.find(t=>t.id===p.id):null;
+    plaene.push({ersetzt:alt?alt.id:null,name,farbe:okFarbe(+p.farbe)?+p.farbe:null,kurz:typeof p.kuerzel==='string'?p.kuerzel.trim().slice(0,3):'',items}); });
+  return {hinweis:typeof j.hinweis==='string'?j.hinweis.slice(0,800):'',plaene,fehler}; }
+async function eingangPruefen(ord,i){
+  const ein=(await apSuche('eingang',ord,i," and mimeType='application/vnd.google-apps.folder'"))[0]; if(!ein) return;
+  const files=(await suche(`'${dq(ein.id)}' in parents and trashed=false and mimeType!='application/vnd.google-apps.folder'`,i)).filter(f=>!S.eingang[f.id]&&!EQ.some(q=>q.id===f.id));
+  for(const f of files){ let j=null; try{ const r=await gfetch(`/drive/v3/files/${encodeURIComponent(f.id)}?alt=media`,{},i); j=JSON.parse(await r.text()); }catch(e){ if(e&&e.code) throw e; j=null; }
+    EQ.push({id:f.id,name:f.name,v:leseVorschlag(j)}); }
+  if(EQ.length) zeigeEingang(); }
+function zeigeEingang(){ const q=EQ[0]; if(!q) return;
+  if(!$('#sheet').hidden||S.active){ toast(`Claude hat ${EQ.length===1?'einen Vorschlag':EQ.length+' Vorschläge'} abgelegt – unter „Daten“ ansehen`); return; }
+  const v=q.v, n=v.plaene.length;
+  openSheet(`<h2>${n?`Claude schlägt ${n===1?'einen Plan':n+' Pläne'} vor`:'Datei von Claude nicht verwendbar'}</h2><p class="small muted">${esc(q.name)}</p>
+    ${v.hinweis?`<p>${esc(v.hinweis)}</p>`:''}
+    ${v.plaene.map(p=>{ const alt=p.ersetzt&&S.meta.templates.find(t=>t.id===p.ersetzt);
+      return `<h3>${esc(p.name)} <span class="small muted">· ${alt?'ersetzt „'+esc(alt.name)+'“':'neuer Plan'}</span></h3><ul class="list">${p.items.map(it=>`<li class="small">${esc(getEx(it.ex).name)} – ${it.sets} × ${it.repMin}–${it.repMax}</li>`).join('')}</ul>`; }).join('')}
+    ${v.fehler.length?`<p class="pr small">${v.fehler.map(esc).join('<br>')}</p>`:''}
+    <div class="row" style="margin-top:1rem">${n?'<button class="btn primary" data-a="ein-ok">Übernehmen</button>':''}<button class="btn" data-a="ein-nein">${n?'Verwerfen':'Ausblenden'}</button><button class="btn ghost" data-a="ein-spaeter">Später</button></div>`); }
+function eingangErledigt(uebernehmen){ const q=EQ.shift(); if(!q) return; let n=0;
+  if(uebernehmen) q.v.plaene.forEach(p=>{ const alt=p.ersetzt&&S.meta.templates.find(t=>t.id===p.ersetzt);
+    const t=alt||{id:'t-'+Date.now().toString(36)+rid(),name:p.name,items:[]}; t.name=p.name; t.items=p.items.map(x=>Object.assign({},x));
+    if(p.farbe) t.farbe=p.farbe; if(p.kurz) t.kurz=p.kurz; if(!alt) S.meta.templates.push(t); n++; });
+  S.eingang[q.id]=Date.now(); ensurePlanColors(); metaChanged(); closeSheet(); render();
+  if(uebernehmen) toast(n===1?'Plan übernommen':`${n} Pläne übernommen`);
+  if(EQ.length) setTimeout(zeigeEingang,300); else push(true); }
+function vDrive(){
+  if(!DR.verbunden) return `<div class="panel" style="margin-top:.8rem"><h3 style="margin-top:0">Google Drive</h3>
+    <p class="small">Abgleich über dein eigenes Google Drive: Die Daten überstehen Handywechsel und gelöschte Browserdaten, mehrere Geräte bleiben auf demselben Stand, und Claude kann deine Pläne lesen und neue vorschlagen. Die Daten liegen im Ordner „Satzbau“ in deinem Drive – nicht beim Betreiber.</p>
+    ${clientId()?'':'<p class="pr small">Noch nicht eingerichtet: Die Google-Client-ID fehlt.</p>'}
+    <button class="btn primary" data-a="dr-verbinden"${clientId()?'':' disabled'}>Mit Google Drive verbinden</button>
+    <p class="small muted">Erst nach dem Tippen lädt die App die Google-Anmeldung. Erscheint „App nicht überprüft“: Erweitert → Weiter zu Satzbau.</p></div>`;
+  return `<div class="panel" style="margin-top:.8rem"><h3 style="margin-top:0">Google Drive</h3><dl class="kv">
+    <dt>Status</dt><dd>${DR.fehler?`<span class="pr">${esc(DR.fehler)}</span>`:DR.offen?'Änderungen noch nicht in Drive':'auf dem neuesten Stand'}</dd>
+    <dt>Letzter Abgleich</dt><dd>${DR.letzter?`${dateFmt.format(DR.letzter)}, ${uhr(DR.letzter)}`:'noch nie'}</dd>
+    <dt>Ort</dt><dd>Drive → Meine Ablage → Satzbau → satzbau.json</dd></dl>
+    <div class="row" style="margin-top:.7rem"><button class="btn primary" data-a="sync">Jetzt abgleichen</button>${EQ.length?`<button class="btn" data-a="ein-zeigen">Vorschläge von Claude (${EQ.length})</button>`:''}</div>
+    <h3>Pläne von Claude</h3><label class="small" style="display:flex;gap:.5rem;align-items:flex-start"><input type="checkbox" data-a="dr-claude"${DR.claude?' checked':''}> <span>Vorschläge aus dem Ordner „Satzbau/Eingang“ anzeigen. Dafür fragt Google einmal nach Lesezugriff auf Drive; die App liest damit nur diesen Ordner. Nichts wird ungefragt übernommen.</span></label>
+    <p class="small muted">Lesen kann Claude deine Daten über den Google-Drive-Zugang in Claude, auch ohne diesen Schalter.</p>
+    <div class="row" style="margin-top:.7rem"><button class="btn" data-a="dr-trennen">Drive trennen</button><button class="btn danger" data-a="dr-loeschen">Daten in Drive löschen</button></div></div>`; }
 
 /* ---------- Aktionen ---------- */
 function startWorkout(tplId){
@@ -638,7 +823,7 @@ function computePrs(w){ if(isErh(w)) return []; const prs=[];
     if(old.kg&&mkg>old.kg) prs.push(`${getEx(b.ex).name}: ${fmt(mkg)} kg (vorher ${fmt(old.kg)})`);
     else if(old.e&&me>old.e+0.05) prs.push(`${getEx(b.ex).name}: geschätztes 1RM ${fmt(Math.round(me*10)/10)} kg`); }
   return prs; }
-function recomputePrs(){ for(const w of finished().slice().reverse()){ const p=computePrs(w); if(JSON.stringify(p)!==JSON.stringify(w.prs||[])){ w.prs=p; S.pending[w.id]=true; } } }
+function recomputePrs(){ for(const w of finished().slice().reverse()){ const p=computePrs(w); if(JSON.stringify(p)!==JSON.stringify(w.prs||[])) w.prs=p; } }
 function finishWorkout(force){
   if(!force){ const issues=[]; let hard=null; S.active.exercises.forEach((b,bi)=>b.sets.forEach((s,si)=>{ if(s.done){ const c=checkSet(b,si,undefined,undefined,ctxOf(S.active)); if(c.hard&&!hard) hard={bi,si,m:`${getEx(b.ex).name}, Satz ${si+1}: ${c.msg[0]}`}; else if(!c.ok) issues.push(`${getEx(b.ex).name}, Satz ${si+1}: ${c.msg[0]}`); } }));
     if(hard){ toast(hard.m); focusSet(hard.bi,hard.si); return; }
@@ -647,7 +832,7 @@ function finishWorkout(force){
   if(!kept.length){ ask('Kein Satz abgehakt. Training verwerfen?','Verwerfen',true).then(ok=>{ closeSheet(); if(ok){ S.active=null; saveLocalNow(); stopRest(); render(); } }); return; }
   const w=S.active; w.exercises=kept; w.end=Date.now(); const prs=computePrs(w);
   w.prs=prs;
-  S.workouts[w.id]=w; S.pending[w.id]=true; S.active=null; stopRest(); saveLocalNow(); push();
+  S.workouts[w.id]=w; delete S.deleted[w.id]; S.active=null; stopRest(); saveLocalNow(); push(true);
   const sets=w.exercises.reduce((n,b)=>n+b.sets.length,0), vol=w.exercises.reduce((n,b)=>n+b.sets.reduce((m,s)=>m+(s.kg||0)*s.reps,0),0);
   render();
   openSheet(`<h2>Training gespeichert</h2><div class="stats"><div class="stat"><b>${dur(w.end-w.start)}</b><span>Dauer</span></div><div class="stat"><b>${sets}</b><span>Sätze</span></div><div class="stat"><b>${fmt(Math.round(vol))}</b><span>kg Volumen</span></div></div>
@@ -671,7 +856,7 @@ function mapExercise(name){
   for(const id of allExIds()){ const e=getEx(id); if(norm(e.name)===n||e.aliases.some(a=>norm(a)===n)) return id; }
   const id='c-'+(n.replace(/ /g,'-').slice(0,40)||hash(name));
   if(!S.meta.exercises[id]||!S.meta.exercises[id].name){ const l=name.toLowerCase(); const typ=/dumbbell|barbell|kurzhantel|langhantel/.test(l)?'frei':/cable|kabel/.test(l)?'kabel':'maschine';
-    S.meta.exercises[id]=Object.assign({},S.meta.exercises[id],{name:name.replace(/\s+/g,' ').trim(),group:'Sonstige',typ}); S.metaDirty=true; }
+    S.meta.exercises[id]=Object.assign({},S.meta.exercises[id],{name:name.replace(/\s+/g,' ').trim(),group:'Sonstige',typ}); }
   return id;
 }
 function parseDate(s){ const m=String(s).match(/(\d{4})-(\d{2})-(\d{2})[ T](\d{1,2}):(\d{2})(?::(\d{2}))?/); if(m) return new Date(+m[1],m[2]-1,+m[3],+m[4],+m[5],+(m[6]||0)).getTime(); const t=Date.parse(s); return isNaN(t)?null:t; }
@@ -695,7 +880,7 @@ function importStrong(text){
   for(const [key,g] of groups){ const start=parseDate(g.date); if(!start) continue; const id='strong-'+hash(key);
     const tp=S.meta.templates.find(t=>norm(t.name)===norm(g.name));
     S.workouts[id]={id,kind:'workout',name:g.name,templateId:tp?tp.id:null,start,end:start+(parseDur(g.dur)||3600000),notes:g.notes,source:'strong',exercises:[...g.ex.values()]};
-    S.pending[id]=true; n++; }
+    delete S.deleted[id]; n++; }
   return n;
 }
 function exportJSON(){ return JSON.stringify({app:'satzbau',version:1,appVersion:APP_VERSION,exportedAt:new Date().toISOString(),meta:S.meta,workouts:finished()},null,1); }
@@ -711,7 +896,7 @@ function importJSON(text){
   const m=normMeta(j.meta); Object.assign(S.meta.exercises,m.exercises); if(m.kernSet){ S.meta.kern=m.kern; S.meta.kernSet=true; } S.meta.restTyp=Object.assign({},S.meta.restTyp,m.restTyp); m.body.forEach(b=>setBody(b.d,b.kg,true));
   m.templates.forEach(t=>{ const i=S.meta.templates.findIndex(x=>x.id===t.id); if(i<0) S.meta.templates.push(t); else S.meta.templates[i]=t; });
   if(j.meta&&Array.isArray(j.meta.planTage)) S.meta.planTage=m.planTage; if(j.meta&&j.meta.zyklus) S.meta.zyklus=m.zyklus; ensurePlanColors();
-  S.metaDirty=true; let n=0; (j.workouts||[]).forEach(w=>{ if(w&&w.id&&w.start){ w.kind='workout'; S.workouts[w.id]=w; S.pending[w.id]=true; n++; } }); return n;
+  let n=0; (j.workouts||[]).forEach(w=>{ if(w&&w.id&&w.start){ w.kind='workout'; S.workouts[w.id]=w; delete S.deleted[w.id]; n++; } }); return n;
 }
 async function saveFile(name,data,type){
   let dl=null; try{ dl=window.claude&&window.claude.use?await window.claude.use('downloads'):null; }catch(e){}
@@ -723,7 +908,7 @@ async function saveFile(name,data,type){
 
 /* ---------- Ansichten ---------- */
 const snoozed=(k,tage)=>{ const t=S.snooze&&+S.snooze[k]; return !!t&&Date.now()-t<tage*864e5; };
-function backupHint(){ const ws=finished(); if(!ws.length||snoozed('backup',3)) return ''; const lb=+S.lastBackup||0;
+function backupHint(){ const ws=finished(); if(!ws.length||snoozed('backup',3)) return ''; if(DR.verbunden&&DR.letzter&&Date.now()-DR.letzter<14*864e5) return ''; const lb=+S.lastBackup||0;
   if(lb&&ws.every(w=>(w.edited||w.end||0)<=lb)) return '';
   const tage=lb?Math.floor((Date.now()-lb)/864e5):null; if(lb?tage<14:ws.length<3) return '';
   return `<div class="panel hintbox"><b>${lb?`Letzte Sicherung vor ${tage} Tagen`:'Noch keine Sicherung'}</b><p class="small muted">Die Daten liegen nur auf diesem Gerät. Eine Sicherung (JSON) schützt bei Handywechsel oder gelöschten Browserdaten.</p><div class="row"><button class="btn" data-a="exp-json">Jetzt sichern</button><button class="btn ghost" data-a="snooze" data-v="backup">Später</button></div></div>`; }
@@ -839,10 +1024,10 @@ function editSave(force){
     blocks.forEach(b=>b.sets.forEach((s,si)=>{ const c=checkSet(b,si,undefined,undefined,ctx); if(c.ok) return; const m=`${getEx(b.ex).name}, Satz ${si+1}: ${c.msg[0]}`; if(c.hard){ if(!hard) hard=m; } else issues.push(m); }));
     if(hard){ toast(hard); return; }
     if(issues.length){ askPlaus('Vor dem Speichern prüfen',issues).then(ok=>{ closeSheet(); if(ok){ E.exercises.forEach(b=>b.sets.forEach(s=>{ s.ok=s.okR=true; })); editSave(true); } }); return; } }
-  if(!blocks.length){ ask('Keine Sätze mehr. Training löschen?','Löschen',true).then(ok=>{ closeSheet(); if(!ok) return; delete S.workouts[E.id]; delete S.pending[E.id]; if(COL) S.deleted[E.id]=true; ED=null; recomputePrs(); saveLocalNow(); push(); view={tab:'verlauf',sub:null}; render(); toast('Training gelöscht'); }); return; }
+  if(!blocks.length){ ask('Keine Sätze mehr. Training löschen?','Löschen',true).then(ok=>{ closeSheet(); if(!ok) return; delete S.workouts[E.id]; S.deleted[E.id]=Date.now(); ED=null; recomputePrs(); saveLocalNow(); push(); view={tab:'verlauf',sub:null}; render(); toast('Training gelöscht'); }); return; }
   w.name=E.name.trim()||w.name; w.start=start; w.end=start+Math.round(dm)*60000; w.notes=E.notes; if(phase) w.phase=phase; else delete w.phase;
   w.exercises=blocks.map(b=>({ex:b.ex,repMin:b.repMin,repMax:b.repMax,notes:b.notes||'',sets:b.sets.map(s=>{ const o={kg:s.kg,reps:s.reps,done:true}; if(s.warm) o.warm=true; if(s.ok) o.ok=true; if(s.okR) o.okR=true; return o; })}));
-  w.edited=Date.now(); S.pending[w.id]=true; ED=null; recomputePrs(); saveLocalNow(); push(); view={tab:'verlauf',sub:'w:'+w.id}; render(); toast('Training gespeichert');
+  w.edited=Date.now(); ED=null; recomputePrs(); saveLocalNow(); push(); view={tab:'verlauf',sub:'w:'+w.id}; render(); toast('Training gespeichert');
 }
 let showHidden=false;
 function vUebungen(){
@@ -1088,13 +1273,14 @@ function vDaten(){
       <dt>Letzte Sicherung</dt><dd>${lb?`${dateFmt.format(lb)} (vor ${alt} Tag${alt===1?'':'en'})`:'noch nie'}</dd></dl>
       ${saveErr?`<p class="pr small">Letztes Speichern fehlgeschlagen: ${esc(saveErr.message||saveErr.name||'Fehler')}. Bitte eine Sicherung exportieren.</p>`:''}
       <div class="row" style="margin-top:.7rem"><button class="btn primary" data-a="exp-json">Sicherung (JSON)</button><button class="btn" data-a="file" data-v="json">Sicherung einspielen</button><button class="btn" data-a="exp-csv">Tabelle (CSV für Excel)</button><button class="btn ghost" data-a="persist" id="st-persist" hidden>Dauerhaft anfordern</button></div>
-      <p class="small muted">Die Daten liegen nur auf diesem Gerät. Beim Löschen der Browserdaten oder bei einem neuen Handy hilft nur eine Sicherung.</p></div>
+      <p class="small muted">${DR.verbunden?'Die Daten liegen auf diesem Gerät und als Kopie in deinem Google Drive.':'Die Daten liegen nur auf diesem Gerät. Beim Löschen der Browserdaten oder bei einem neuen Handy hilft nur eine Sicherung oder der Abgleich mit Google Drive.'}</p></div>
+    ${vDrive()}
     <div class="panel" style="margin-top:.8rem"><h3 style="margin-top:0">Aus Strong übernehmen</h3><p class="small">In Strong: Profil → Einstellungen → Daten exportieren. Die CSV hier auswählen. Übungsnamen werden den Geräten zugeordnet, unbekannte als eigenes Gerät angelegt. Erneuter Import überschreibt statt zu verdoppeln.</p>
     <button class="btn primary" data-a="file" data-v="strong">Strong-CSV wählen</button></div>
     <h3>Trainingsplanung</h3><p class="small muted">Trainingstage (derzeit ${planTage().map(d=>WD[(d+6)%7]).join(', ')||'keine'}) und Trainingsverlauf mit Aufbau- und Erholungsphasen.</p><button class="btn" data-a="planung">Trainingstage und Trainingsverlauf</button>
     <h3>Pause pro Übungsart</h3><p class="small muted">Nach jedem abgehakten Satz startet ein Countdown in dieser Länge. „aus“ schaltet ihn für die Art ab.</p>
     <div class="grid3">${Object.entries(TYP).map(([k,v])=>`<div><label class="f" for="rest-${k}">${v}</label><select class="in" id="rest-${k}" data-mt="${k}">${[0,45,60,75,90,120,150,180,240].map(x=>`<option value="${x}" ${x===restFor(k)?'selected':''}>${x?clock(x*1000)+' min':'aus'}</option>`).join('')}</select></div>`).join('')}</div>
-    <h3>Datenschutz</h3><p class="small">${COL?'Deine Trainings liegen privat in der Datenbank dieses Artefakts; Claude kann sie im Chat direkt lesen.':'Satzbau speichert alles nur auf diesem Gerät. Es gibt kein Konto, kein Tracking und keine Werbung; die Schriften kommen vom selben Server wie die App.'} <a href="datenschutz.html">Datenschutzerklärung</a></p>
+    <h3>Datenschutz</h3><p class="small">${DR.verbunden?'Satzbau speichert auf diesem Gerät und in deinem eigenen Google Drive (Ordner „Satzbau“). Der Betreiber sieht deine Daten nicht. Kein Tracking, keine Werbung.':'Satzbau speichert alles nur auf diesem Gerät. Es gibt kein Konto, kein Tracking und keine Werbung; die Schriften kommen vom selben Server wie die App. Google wird erst kontaktiert, wenn du Drive verbindest.'} <a href="datenschutz.html">Datenschutzerklärung</a></p>
     <button class="btn danger" data-a="wipe">Alle Daten auf diesem Gerät löschen</button>
     <p class="small muted" style="margin-top:1.2rem">Satzbau ${APP_VERSION}</p>`;
 }
@@ -1211,7 +1397,15 @@ const A={
   'rest-add':el=>{ rest.end+=(+el.dataset.v)*1000; rest.total=Math.max(rest.total,(rest.end-Date.now())/1000); tickRest(); },
   'rest-stop':()=>stopRest(),
   'w-open':el=>{ view.sub=view.sub==='w:'+el.dataset.id?null:'w:'+el.dataset.id; render(); },
-  'w-del':el=>ask('Dieses Training löschen?','Löschen',true).then(ok=>{ closeSheet(); if(ok){ delete S.workouts[el.dataset.id]; delete S.pending[el.dataset.id]; if(COL) S.deleted[el.dataset.id]=true; recomputePrs(); saveLocalNow(); push(); render(); } }),
+  sync:()=>{ if(DR.verbunden) driveSync(true); else { view={tab:'daten',sub:null}; render(); } },
+  'dr-verbinden':()=>driveVerbinden(),
+  'dr-trennen':()=>ask('Google Drive trennen? Die Daten bleiben auf diesem Gerät und in Drive.','Trennen').then(ok=>{ closeSheet(); if(ok){ driveTrennen(); render(); toast('Drive getrennt'); } }),
+  'dr-loeschen':()=>ask('Kopie in Google Drive löschen und Drive trennen? Die Daten auf diesem Gerät bleiben.','In Drive löschen',true).then(async ok=>{ closeSheet(); if(!ok) return;
+    try{ const m=await driveLoeschen(); driveTrennen(); render(); toast(m); }catch(e){ toast(e&&e.message||'Löschen in Drive nicht möglich'); } }),
+  'dr-claude':()=>{ DR.claude=!DR.claude; drSave(); render(); if(DR.claude) driveSync(true); },
+  'ein-ok':()=>eingangErledigt(true), 'ein-nein':()=>eingangErledigt(false), 'ein-spaeter':()=>{ EQ=[]; closeSheet(); render(); },
+  'ein-zeigen':()=>zeigeEingang(),
+  'w-del':el=>ask('Dieses Training löschen?','Löschen',true).then(ok=>{ closeSheet(); if(ok){ delete S.workouts[el.dataset.id]; S.deleted[el.dataset.id]=Date.now(); recomputePrs(); saveLocalNow(); push(); render(); } }),
   'ex-open':el=>{ view={tab:'uebungen',sub:'ex:'+el.dataset.id}; render(); window.scrollTo(0,0); },
   back:()=>{ view.sub=null; render(); window.scrollTo(0,0); },
   'tpl-new':()=>{ const t={id:'t-'+Date.now().toString(36),name:'Plan '+String.fromCharCode(65+S.meta.templates.length%26),items:[]}; S.meta.templates.push(t); ensurePlanColors(); metaChanged(); view={tab:'training',sub:'t:'+t.id}; render(); },
@@ -1274,8 +1468,8 @@ document.addEventListener('change',ev=>{ const t=ev.target, d=t.dataset; if(!d.z
 $('#file').addEventListener('change',async ev=>{ const f=ev.target.files[0]; if(!f) return;
   try{ const text=await f.text(); let n;
     if(pendingFile==='json'||/\.json$/i.test(f.name)) n=importJSON(text); else n=importStrong(text);
-    saveLocalNow(); render(); { const bad=badSets(); toast(`${n} Trainings übernommen`+(bad?` · ${bad} unplausible Sätze (⚠ im Verlauf, werden nicht ausgewertet)`:'')); } importing=true; await push(); }
-  catch(e){ toast(e.message||'Datei nicht lesbar'); } finally{ importing=false; render(); } });
+    saveLocalNow(); render(); { const bad=badSets(); toast(`${n} Trainings übernommen`+(bad?` · ${bad} unplausible Sätze (⚠ im Verlauf, werden nicht ausgewertet)`:'')); } push(); }
+  catch(e){ toast(e.message||'Datei nicht lesbar'); } finally{ render(); } });
 
 /* Bildschirm bleibt im laufenden Training an (Wake Lock, wo vom Browser erlaubt) */
 let wl=null;
@@ -1294,6 +1488,7 @@ try{ localStorage.setItem('kb-test','1'); lsOk=localStorage.getItem('kb-test')==
   await loadState();
   if(!S.meta.templates.length&&!Object.keys(S.workouts).length) S.meta=normMeta(clone(DEFAULT_META));
   const farben=ensurePlanColors();
+  if(standNeu) stempeln(S.stand,S.meta,0);
   booted=true;
   if(farben) metaChanged(); else if(needSave) saveLocalNow();
   if(store==='none'){ const b=document.createElement('div'); b.setAttribute('role','alert'); b.style.cssText='background:var(--accent);color:#fff;padding:.6rem 1rem;font-size:.9rem';
@@ -1301,7 +1496,7 @@ try{ localStorage.setItem('kb-test','1'); lsOk=localStorage.getItem('kb-test')==
   const tok=(location.hash||'').slice(1); if(['training','uebersicht','verlauf','uebungen','daten'].includes(tok)) view.tab=tok;
   render();
   if(migrated) toast('Daten in die Browser-Datenbank übernommen');
-  initCloud();
+  driveStart();
 })();
 /* Offline-Fähigkeit und dauerhafter Speicher (nur über http/https, nicht über file://) */
 if(/^https?:$/.test(location.protocol)){

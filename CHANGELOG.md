@@ -1,5 +1,16 @@
 # Änderungen
 
+## 1.6 – Google Drive und Pläne von Claude (F7, F14) (18.12.2026)
+- Freiwilliger Abgleich über das eigene Google Drive: Daten → „Mit Google Drive verbinden“; Ordner „Satzbau“ mit `satzbau.json` in „Meine Ablage“
+- Abgleich beim Beenden eines Trainings, beim Antippen der Statusanzeige oben, mit „Jetzt abgleichen“ und – solange die Anmeldung gilt – nach jeder Änderung
+- Mehrere Geräte: Zusammenführen nach Änderungszeit je Bereich (Pläne, Einstellungen, Geräte, Körpergewicht) und je Training; gelöschte Trainings und Einträge kommen nicht zurück
+- Pläne von Claude: Claude liest `satzbau.json` und legt Vorschläge im Ordner „Satzbau/Eingang“ ab; die App zeigt sie mit Vorschau, „Übernehmen / Verwerfen / Später“ (Schalter unter Daten, Anleitung `docs/CLAUDE-PLAENE.md`)
+- „Drive trennen“ und „Daten in Drive löschen“; „Alle Daten auf diesem Gerät löschen“ trennt Drive ebenfalls
+- Ohne Verbindung keine Anfrage an Google; die Anmeldung wird erst nach dem Tippen auf „Verbinden“ geladen, Zugangstoken nur im Arbeitsspeicher
+- Sicherungserinnerung entfällt bei aktuellem Drive-Abgleich
+- Alter Abgleich des Claude-Artefakts entfernt (F14)
+- Datenschutzerklärung um Google Drive ergänzt; Service Worker `satzbau-v6`
+
 ## 1.5.1 – Reihenfolge (28.10.2026)
 - Reihenfolge der Pläne einstellbar: „Reihenfolge ändern“ über der Liste „Pläne“, dann ↑ / ↓; „Als Nächstes“ folgt dieser Reihenfolge
 - Laufendes Training: Übung im Menü ⋯ „Nach oben“ und neu „Nach unten“

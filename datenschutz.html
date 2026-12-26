@@ -31,13 +31,14 @@ li{margin:.2rem 0}
 <main>
 <a class="back" href="./">‹ Zurück zu Satzbau</a>
 <h1>Datenschutzerklärung</h1>
-<p class="muted">Stand: 28. Oktober 2026 · gilt für die Web-App Satzbau unter markusbrezing.github.io/satzbau</p>
+<p class="muted">Stand: 18. Dezember 2026 · gilt für die Web-App Satzbau unter markusbrezing.github.io/satzbau</p>
 
 <div class="box">
 <b>Kurz gesagt</b>
 <ul>
 <li>Satzbau funktioniert ohne Benutzerkonto.</li>
-<li>Deine Trainings, Pläne, Geräteeinstellungen und dein Körpergewicht werden nur auf deinem Gerät gespeichert. Sie werden nicht an mich oder an Dritte übertragen.</li>
+<li>Deine Trainings, Pläne, Geräteeinstellungen und dein Körpergewicht werden auf deinem Gerät gespeichert. Sie werden nicht an mich übertragen.</li>
+<li>Nur wenn du es einschaltest, legt die App eine Kopie in deinem eigenen Google Drive ab (Abschnitt 4). Ohne diesen Schritt nimmt die App keinen Kontakt zu Google auf.</li>
 <li>Keine Cookies, kein Tracking, keine Analyse, keine Werbung. Schriften und alle anderen Dateien kommen vom selben Server wie die App.</li>
 <li>Beim Aufruf der Seite verarbeitet der Hoster GitHub technisch notwendige Zugriffsdaten (zum Beispiel die IP-Adresse).</li>
 </ul>
@@ -48,31 +49,43 @@ li{margin:.2rem 0}
 
 <h2>2. Speicherung auf deinem Gerät</h2>
 <p>Satzbau speichert alle Eingaben in deinem Browser: in der Browser-Datenbank IndexedDB und zusätzlich als Kopie im Browser-Speicher (localStorage). Dazu gehören Trainingspläne, Trainings mit Sätzen, Gewichten und Wiederholungen, Notizen, Geräteangaben, Einstellungen, der Trainingsverlauf mit Phasen und dein Körpergewicht.</p>
-<p>Diese Daten verlassen dein Gerät nicht. Ich habe keinen Zugriff darauf. Körpergewicht und Trainingsdaten können Rückschlüsse auf deine Gesundheit zulassen; gerade deshalb bleiben sie ausschließlich bei dir.</p>
+<p>Ohne Drive-Abgleich verlassen diese Daten dein Gerät nicht. Ich habe in keinem Fall Zugriff darauf. Körpergewicht und Trainingsdaten können Rückschlüsse auf deine Gesundheit zulassen; gerade deshalb bleiben sie ausschließlich bei dir.</p>
 <p>Die Speicherung ist technisch erforderlich, damit die App die von dir gewünschte Funktion erfüllen kann (§ 25 Abs. 2 Nr. 2 TDDDG). Es werden keine Kennungen zur Wiedererkennung oder zu Werbezwecken angelegt.</p>
 <p>Damit die App auch ohne Internet funktioniert, speichert ein sogenannter Service Worker die Programmdateien (HTML, Schriften, Symbole) im Browser-Cache. Diese Dateien enthalten keine personenbezogenen Daten.</p>
 
 <h2>3. Sicherung, Export und Import</h2>
 <p>Wenn du unter „Daten“ eine Sicherung (JSON) oder Tabelle (CSV) erstellst, wird die Datei auf deinem Gerät erzeugt und im Ordner Downloads abgelegt. Beim Einspielen einer Sicherung oder eines Strong-Exports wird die Datei nur lokal gelesen. Es findet keine Übertragung statt. Was du mit einer exportierten Datei machst (zum Beispiel weitergeben), entscheidest du selbst.</p>
 
-<h2>4. Hosting bei GitHub Pages</h2>
+<h2>4. Freiwilliger Abgleich über dein Google Drive</h2>
+<p>Unter „Daten“ kannst du Satzbau mit deinem Google-Konto verbinden. Dann gilt:</p>
+<ul>
+<li><b>Anmeldung:</b> Erst nach dem Tippen auf „Mit Google Drive verbinden“ lädt die App den Anmeldedienst Google Identity Services von accounts.google.com. Die Anmeldung und deine Zustimmung finden bei Google statt; Satzbau erfährt dein Passwort nicht und speichert weder Namen noch E-Mail-Adresse.</li>
+<li><b>Zugriff:</b> Die App erhält von Google ein Zugangstoken, das etwa eine Stunde gilt und nur im Arbeitsspeicher liegt. Berechtigung „drive.file“: Die App sieht nur die Dateien, die sie selbst angelegt hat. Schaltest du „Pläne von Claude übernehmen“ ein, kommt Lesezugriff auf Drive („drive.readonly“) hinzu; die App liest damit nur den Ordner „Satzbau/Eingang“.</li>
+<li><b>Gespeicherte Daten:</b> Im Ordner „Satzbau“ deines Drive die Datei „satzbau.json“ mit Plänen, Trainings, Geräteangaben, Einstellungen, Körpergewicht und Änderungszeiten. Die Daten gehen direkt von deinem Gerät zu Google; über mich oder einen eigenen Server laufen sie nicht.</li>
+<li><b>Verantwortung bei Google:</b> Für Anmeldung und Speicherung in Drive ist die Google Ireland Limited, Gordon House, Barrow Street, Dublin 4, Irland, verantwortlich; es gelten deine Vereinbarungen mit Google und die <a href="https://policies.google.com/privacy?hl=de">Datenschutzerklärung von Google</a>. Dabei können Daten in die USA übermittelt werden; Google gibt an, das EU-U.S. Data Privacy Framework einzuhalten.</li>
+<li><b>Claude:</b> Wenn du den KI-Assistenten Claude (Anthropic) mit deinem Google Drive verbindest, kann Claude die Datei „satzbau.json“ lesen und Planvorschläge in „Satzbau/Eingang“ ablegen. Das richtest du selbst bei Claude ein; die App übernimmt einen Vorschlag nur, wenn du „Übernehmen“ tippst.</li>
+<li><b>Rechtsgrundlage:</b> deine Einwilligung (Art. 6 Abs. 1 lit. a DSGVO), die du jederzeit widerrufen kannst: „Daten“ → „Drive trennen“, oder in deinem Google-Konto unter Sicherheit → Drittanbieter-Apps.</li>
+</ul>
+
+<h2>5. Hosting bei GitHub Pages</h2>
 <p>Die App wird über GitHub Pages bereitgestellt. Anbieter ist die GitHub, Inc., 88 Colin P. Kelly Jr. St., San Francisco, CA 94107, USA. Beim Aufruf der Seite verarbeitet GitHub technisch notwendige Daten, insbesondere die IP-Adresse, Datum und Uhrzeit des Abrufs, die abgerufene Datei sowie Angaben zu Browser und Gerät. Das dient der Auslieferung der Seite und der Sicherheit des Dienstes.</p>
 <p>Rechtsgrundlage ist Art. 6 Abs. 1 lit. f DSGVO; mein berechtigtes Interesse liegt in einer sicheren und zuverlässigen Bereitstellung der App. Dabei können Daten in die USA übermittelt werden. GitHub gibt an, das EU-U.S. Data Privacy Framework einzuhalten. Ich erhalte von GitHub keine Zugriffsdaten der Besucher. Weitere Informationen: <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement" rel="noopener">Datenschutzerklärung von GitHub</a>.</p>
 
-<h2>5. Löschen deiner Daten</h2>
+<h2>6. Löschen deiner Daten</h2>
 <ul>
 <li>In der App: „Daten“ → „Alle Daten auf diesem Gerät löschen“.</li>
 <li>Im Browser: die Website-Daten für markusbrezing.github.io löschen.</li>
 <li>Beim Deinstallieren der App die gespeicherten Daten mit entfernen.</li>
+<li>Kopie in Google Drive: „Daten“ → „Daten in Drive löschen“, oder in Drive den Ordner „Satzbau“ löschen und den Papierkorb leeren.</li>
 </ul>
 <p>Ohne vorherige Sicherung lassen sich gelöschte Daten nicht wiederherstellen.</p>
 
-<h2>6. Deine Rechte</h2>
+<h2>7. Deine Rechte</h2>
 <p>Du hast das Recht auf Auskunft (Art. 15 DSGVO), Berichtigung (Art. 16), Löschung (Art. 17), Einschränkung der Verarbeitung (Art. 18), Datenübertragbarkeit (Art. 20) und Widerspruch (Art. 21). Außerdem kannst du dich bei einer Datenschutz-Aufsichtsbehörde beschweren (Art. 77).</p>
-<p>Da die App-Daten nur auf deinem Gerät liegen, kannst du sie jederzeit selbst einsehen, exportieren, ändern und löschen. Zu den Zugriffsdaten beim Hoster wende dich bitte direkt an GitHub.</p>
+<p>Da die App-Daten nur auf deinem Gerät und gegebenenfalls in deinem eigenen Google Drive liegen, kannst du sie jederzeit selbst einsehen, exportieren, ändern und löschen. Zu den Zugriffsdaten beim Hoster wende dich bitte direkt an GitHub, zu Anmeldung und Drive an Google.</p>
 
-<h2>7. Änderungen</h2>
-<p>Kommen Funktionen hinzu, die Daten übertragen (geplant ist ein freiwilliger Abgleich über das eigene Google Drive), wird diese Erklärung vorher angepasst.</p>
+<h2>8. Änderungen</h2>
+<p>Kommen Funktionen hinzu, die Daten übertragen, wird diese Erklärung vorher angepasst.</p>
 
 <p style="margin-top:2rem"><a href="./">‹ Zurück zu Satzbau</a></p>
 </main>
