@@ -2,7 +2,7 @@
    Eigene Dateien: erst Netz (neue Version kommt sofort an), ohne Netz aus dem Cache.
    Ab 1.4 liegen die Schriften in fonts/. Google-Anmeldung und Drive (ab 1.6, nur nach dem Verbinden)
    laufen über fremde Adressen und werden hier nicht abgefangen und nicht zwischengespeichert. */
-const CACHE = 'satzbau-v7';
+const CACHE = 'satzbau-v8';
 const SHELL = [
   './', 'index.html', 'datenschutz.html', 'manifest.webmanifest',
   'icons/favicon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png',

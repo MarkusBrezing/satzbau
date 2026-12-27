@@ -21,6 +21,7 @@ Stand: Version 1.5 (28.10.2026). Ergänzt `PROGRAMMSTRUKTUR.md`. Prioritäten: *
 | F13 | Studio-Profil (Katalog je Studiokette) | offen | C |
 | F14 | Aufräumen: Cloud-Code des Claude-Artefakts entfernen | ✅ umgesetzt in 1.6 | C |
 | F15 | Sicherungskopie in Drive nach jedem Training, 30 Tage Aufbewahrung | ✅ umgesetzt in 1.7 | B |
+| F17 | Startgewichte im Plan, auch in Plänen von Claude | ✅ umgesetzt in 1.8 | B |
 | F16 | Trainingsdaten aus Drive in Home Assistant auswerten | offen | C |
 | R1 | Rechtliches vor breiter Veröffentlichung prüfen (Impressum, Postanschrift, Datenschutzerklärung) | offen | A |
 
@@ -83,4 +84,5 @@ Die Datenschutzerklärung (`datenschutz.html`) ist ein Entwurf. Vor breiter Ver�
 | 1.5 | F11 Trainingsphasen (Aufbau/Erholung) | ✅ |
 | 1.6 | F7 Drive-Abgleich, Pläne von Claude, F14 | ✅ |
 | 1.7 | F15 Sicherungskopien in Drive | ✅ |
+| 1.8 | F17 Startgewichte im Plan | ✅ |
 | später | F16 Home Assistant, F9 Englisch, F10 Play Store, F12 Kraftphase, F13 Studio-Profil | offen |

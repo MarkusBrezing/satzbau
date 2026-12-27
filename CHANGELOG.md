@@ -1,5 +1,13 @@
 # Änderungen
 
+## 1.8 – Startgewichte im Plan (27.12.2026)
+- Jede Übung im Plan kann ein Startgewicht haben (Plan bearbeiten → „Startgewicht“); es erscheint bei „Als Nächstes“ und ist beim ersten Training eingetragen
+- Sobald es ein passendes Training gibt, gilt wieder der Vorschlag aus dem Verlauf
+- Übungen mit Startgewicht richten sich nur nach Trainings desselben Plans oder mit demselben Wiederholungsbereich; ein schwerer und ein leichter Tag am selben Gerät behalten so getrennte Gewichte
+- Pläne von Claude können Startgewichte mitbringen (`startKg`), sie stehen in der Vorschau
+- Übungen ohne Startgewicht verhalten sich wie bisher
+- Service Worker `satzbau-v8`
+
 ## 1.7 – Automatische Sicherungskopien (26.12.2026)
 - Nach jedem beendeten Training legt die App bei verbundenem Google Drive eine vollständige Sicherungskopie in „Satzbau/Sicherungen“ ab: `satzbau-JJJJ-MM-TT-HHMM.json`, mit Gerätekatalog zum Auswerten außerhalb der App
 - Kopien älter als 30 Tage kommen in den Drive-Papierkorb, die neuesten drei bleiben immer; ohne Netz wird die Kopie beim nächsten Abgleich nachgeholt

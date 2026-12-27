@@ -18,7 +18,7 @@ Ab 1.7 liegen in `Satzbau/Sicherungen` außerdem vollständige Kopien, je beende
 | Feld | Inhalt |
 |---|---|
 | `appVersion`, `gespeichert` | Version der App, Zeitpunkt des letzten Abgleichs |
-| `meta.templates[]` | Pläne: `{id, name, farbe 1–6, kurz, items:[{ex, sets, repMin, repMax}]}` in der Reihenfolge der App |
+| `meta.templates[]` | Pläne: `{id, name, farbe 1–6, kurz, items:[{ex, sets, repMin, repMax, startKg?}]}` in der Reihenfolge der App |
 | `meta.exercises{id}` | Abweichungen je Gerät: `name`, `group`, `typ`, `geraetNr`, `einstellung`, `schritt`, `repMin`, `repMax`, `pause`, `notiz`, `hidden` |
 | `meta.kern[]` | bis zu 3 Kernübungen (Geräte-IDs) |
 | `meta.planTage[]` | Trainingstage, 0 = Sonntag … 6 = Samstag |
@@ -48,7 +48,7 @@ Neue Datei im Ordner `Satzbau/Eingang` anlegen (`create_file` mit `parentId` = I
       "farbe": 3,
       "kuerzel": "C",
       "items": [
-        {"ex": "latzug_breit", "sets": 3, "repMin": 8, "repMax": 12},
+        {"ex": "latzug_breit", "sets": 3, "repMin": 8, "repMax": 12, "startKg": 35},
         {"ex": "brustpresse",  "sets": 3, "repMin": 8, "repMax": 12}
       ]
     },
@@ -66,7 +66,8 @@ Regeln:
 - `ex` = Geräte-ID aus `katalog`. Ein Name aus dem Katalog wird ebenfalls erkannt; Unbekanntes lässt die App weg und meldet es.
 - `id` angeben = vorhandenen Plan **ersetzen** (Name, Übungen, ggf. Farbe/Kürzel). Ohne `id` = **neuer** Plan.
 - Grenzen: `sets` 1–10, `repMin`/`repMax` 1–50, höchstens 20 Übungen je Plan und 10 Pläne je Datei. `farbe` 1–6 optional (sonst vergibt die App eine freie), `kuerzel` höchstens 3 Zeichen.
-- Startgewichte nicht angeben: Die App schlägt sie selbst vor (doppelte Progression: Wiederholungen bis `repMax` steigern, dann Gewicht um die Schrittweite des Geräts erhöhen).
+- `startKg` (ab 1.8, freiwillig) = Startgewicht in kg, Zahl über 0 bis 500. Es gilt, bis es ein Aufbautraining desselben Plans oder mit demselben Wiederholungsbereich gibt. Ältere Versionen lassen es weg, deshalb vorher `appVersion` prüfen. Beim Ersetzen eines Plans vorhandene `startKg` wieder mitgeben, sonst entfallen sie.
+- Danach schlägt die App die Gewichte selbst vor (doppelte Progression: Wiederholungen bis `repMax` steigern, dann Gewicht um die Schrittweite des Geräts erhöhen).
 - Ausgeblendete Geräte (`ausgeblendet: true`) nur verwenden, wenn ausdrücklich gewünscht – sie stehen im Studio vermutlich nicht zur Verfügung.
 - Eine Datei je Vorschlag. Erledigte Dateien bleiben in `Eingang` liegen (die App merkt sich die Datei-ID); aufräumen kann der Nutzer in Drive.
 

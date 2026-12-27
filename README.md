@@ -2,7 +2,7 @@
 
 Trainingstagebuch fürs Fitnessstudio (Geräte nach McFit-Ausstattung, eigene Geräte ergänzbar). Läuft als installierbare Web-App (PWA) auf Android: eigenes Symbol, eigenes Fenster ohne Adressleiste, auch ohne Netz nutzbar. Ohne Konto, ohne Tracking; die Daten bleiben auf dem Gerät – auf Wunsch mit Abgleich über das eigene Google Drive.
 
-App: https://markusbrezing.github.io/satzbau/ · Version 1.7 · [Änderungen](CHANGELOG.md) · [Datenschutz](datenschutz.html)
+App: https://markusbrezing.github.io/satzbau/ · Version 1.8 · [Änderungen](CHANGELOG.md) · [Datenschutz](datenschutz.html)
 
 ## Funktionen
 

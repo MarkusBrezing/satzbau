@@ -87,7 +87,7 @@ Ein globales Objekt `S` hält alles. `saveLocal` speichert mit 300 ms Verzögeru
 S = {
   meta: {                                // IndexedDB: Bereich "meta", Schlüssel "meta"
     kind: 'meta',
-    templates: [ { id, name, farbe:1–6, kurz?, items: [ { ex, sets, repMin, repMax } ] } ],   // Reihenfolge = Reihenfolge für „Als Nächstes“ (nextTemplate, leere Pläne übersprungen)
+    templates: [ { id, name, farbe:1–6, kurz?, items: [ { ex, sets, repMin, repMax, startKg? } ] } ],   // Reihenfolge = Reihenfolge für „Als Nächstes“ (nextTemplate, leere Pläne übersprungen)
     exercises: { <ex-id>: { name?, group?, typ?, geraetNr, einstellung, schritt,
                             repMin, repMax, pause, notiz?, hidden? } },
     restSec: 90, restTyp: { maschine|kabel|frei: Sekunden },
@@ -196,8 +196,10 @@ startWorkout(plan) → Phase heute (phaseAm) → S.active mit w.phase
 
 ## 7. Fachlogik
 
-### 7.1 Gewichtsvorschlag – `suggest(ex, repMax, phase)`
+### 7.1 Gewichtsvorschlag – `suggest(ex, repMax, phase, st)`
 Grundlage ist das Topgewicht des letzten **Aufbau**-Trainings der Übung (`lastSession` überspringt Erholungstrainings). Erreichen alle Sätze mit diesem Gewicht `repMax`, folgt Topgewicht + `schritt`, sonst gleiches Gewicht. In der Erholung: Topgewicht × `gewichtFaktor`, gerundet auf `schritt`.
+
+**Startgewicht (ab 1.8):** Hat der Planeintrag `startKg`, übergibt `startOf` das Objekt `st = {kg, tpl, repMin}`. `lastFor` berücksichtigt dann nur Aufbautrainings desselben Plans oder mit demselben Wdh.-Bereich; ohne Treffer gilt das Startgewicht (in der Erholung × `gewichtFaktor`). Im laufenden Training steht es als `startKg` am Block und wird beim Beenden entfernt.
 
 ### 7.2 Ampel – `ampel(ex)`
 Letzte bis zu 6 Aufbau-Trainings, geschätztes 1RM (Epley, Wdh. ≤ 15) und Topgewicht. Grün: besser (mehr Gewicht oder 1RM ≥ +1 %); Gelb: einmal kein Fortschritt; Rot: 1RM ≤ −5 % oder 2× in Folge kein Fortschritt.
